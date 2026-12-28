@@ -610,6 +610,30 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 	return out
 }
 
+// TopUntranslatedCards returns up to limit highest-scoring foreign cards still lacking TitleZh,
+// guaranteeing that first-screen high-score results are always prioritized for translation.
+func (a *FoldingAggregator) TopUntranslatedCards(limit int) []FoldedCard {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if limit <= 0 {
+		limit = 60
+	}
+	all := make([]FoldedCard, 0, len(a.cards))
+	for _, c := range a.cards {
+		if c.TitleZh == "" && NeedsChineseTranslation(c.Title, c.Snippet) {
+			all = append(all, *c)
+		}
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	sortCards(all, a.sortBy)
+	if len(all) > limit {
+		all = all[:limit]
+	}
+	return all
+}
+
 // ApplyTranslationPatches updates stored cards in-place and returns the updated FoldedCard snapshots
 // (used to seamlessly support legacy clients via event: batch re-emit).
 func (a *FoldingAggregator) ApplyTranslationPatches(patches []CardTranslationPatch) []FoldedCard {

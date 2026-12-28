@@ -152,6 +152,19 @@ func TestClassifierAndCategoryIsolationInvariants(t *testing.T) {
 			wantAccepted: true,
 		},
 		{
+			name: "russian fashion pdf rejected when games requested",
+			item: RawItem{
+				Title:      "Грейвс-PRADA.История модного дома-2023.a4.pdf",
+				Source:     "open:solidtorrents",
+				SourceSite: "SolidTorrents",
+				Category:   CatGames,
+			},
+			wantCat:      CatBooks,
+			wantAdult:    false,
+			reqCat:       CatGames,
+			wantAccepted: false,
+		},
+		{
 			name: "fap-nation 3d slg classified as adult_games",
 			item: RawItem{
 				Title:      "Summer Memories v0.85 Final",
@@ -268,6 +281,31 @@ func TestInfoHashAndPanShareIDFingerprintFolding(t *testing.T) {
 	})
 	if len(cards2) != 1 || cards2[0].SourceCount != 2 {
 		t.Fatalf("expected Gofile shareID cross-title folding, got %+v", cards2)
+	}
+}
+
+func TestJapaneseKanjiHeavyAndShortForeignDetection(t *testing.T) {
+	// Kanji-heavy Japanese titles with only 1-2 Hiragana must be classified as "ja", NOT "zh"
+	for _, jaTitle := range []string{
+		"人妻不倫旅行 温泉宿での密会",
+		"【無修正】学園催眠隷属の放課後",
+		"春孕ノ巫女リゼット Ver.1.00",
+		"魔女狩りRPG",
+	} {
+		if got := DetectTextLang(jaTitle); got != "ja" {
+			t.Fatalf("DetectTextLang(%q) = %q, want ja", jaTitle, got)
+		}
+		if !NeedsChineseTranslation(jaTitle, "Sukebei · 1.2 GB · 做种 80") {
+			t.Fatalf("NeedsChineseTranslation(%q) should be true even with Chinese snippet", jaTitle)
+		}
+	}
+	// Short English title with Chinese open-engine metadata snippet must still require translation
+	if !NeedsChineseTranslation("Summer RPG", "Otomi-Games DLsite/RPGM 同人黄油 · 1.2 GB") {
+		t.Fatal("short English title must not be masked by Chinese metadata snippet")
+	}
+	// Pure Chinese title with Chinese snippet should NOT require translation
+	if NeedsChineseTranslation("夸克网盘 4K 蓝光原盘 电影合集", "夸克网盘资源分享") {
+		t.Fatal("pure Chinese card should not require translation")
 	}
 }
 

@@ -16,7 +16,7 @@ import (
 	"pansou/service"
 )
 
-const EngineVersion = "2.0.0-miaosou"
+const EngineVersion = "2.0.1-miaosou"
 
 // T1 fast high-yield PanSou plugins used on Page 1; remaining plugins wake up on Page 2+ deep digging.
 var fastPluginSet = map[string]struct{}{
@@ -826,9 +826,47 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 
 	wg.Wait()
 
-	// Wait briefly for in-flight async translation patches to flush before closing SSE stream
+	// Wait for parallel async translation batches to flush, and guarantee Top-80 highest-ranked
+	// foreign cards (first several screens!) are translated before finalizing the SSE stream.
 	if asyncTranslator != nil {
 		asyncTranslator.CloseAndWait()
+		if topMissing := agg.TopUntranslatedCards(80); len(topMissing) > 0 && ctx.Err() == nil {
+			// Run up to 4 parallel rescue batches for any top-ranked cards missed during burst traffic
+			const chunkSz = 20
+			var rescueWg sync.WaitGroup
+			for i := 0; i < len(topMissing); i += chunkSz {
+				end := i + chunkSz
+				if end > len(topMissing) {
+					end = len(topMissing)
+				}
+				chunk := topMissing[i:end]
+				rescueWg.Add(1)
+				go func(sub []FoldedCard) {
+					defer rescueWg.Done()
+					tr := TranslateCards(ctx, client, transCfg, sub)
+					var patches []CardTranslationPatch
+					for _, c := range tr {
+						if c.TitleZh != "" {
+							patches = append(patches, CardTranslationPatch{
+								ID:           c.ID,
+								TitleZh:      c.TitleZh,
+								SnippetZh:    c.SnippetZh,
+								TranslatedBy: c.TranslatedBy,
+							})
+						}
+					}
+					if len(patches) > 0 {
+						updated := agg.ApplyTranslationPatches(patches)
+						if req.SupportsPatch {
+							safeWriteSSE("translate_patch", TranslatePatchEvent{Patches: patches})
+						} else if len(updated) > 0 {
+							safeWriteSSE("batch", BatchEvent{Stage: "translate:patch", Cards: updated})
+						}
+					}
+				}(chunk)
+			}
+			rescueWg.Wait()
+		}
 	}
 
 	// Sort telemetry: hits desc, then fastest first

@@ -346,8 +346,8 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "多语种联动：" + ui.translatedQueries.entries.joinToString(" · ") { "${it.key.uppercase()}: ${it.value}" },
-                color = c.accentPrimary,
-                fontSize = 11.sp,
+                color = c.inkSecondary,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

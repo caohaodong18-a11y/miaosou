@@ -32,6 +32,8 @@ var (
 	reSigVideoStrong = regexp.MustCompile(`(?i)(\bS\d{2}E\d{2}\b|第\d{1,3}[集话話]|全\d{1,3}[集话話]|\b(bluray|blu-?ray|remux|web-?dl|webrip|bdrip|dvdrip|hdtv|hevc|x265|x264|10bit|hdr10|dolby\s*vision|atmos|2160p|1080p|720p)\b|双语字幕|中文字幕|国语中字|粤语中字|短剧全集|电影合集|电视剧|纪录片|蓝光原盘|番剧|新番|剧场版)`)
 	reSigVideoWeak   = regexp.MustCompile(`(?i)(\b(movie|film|series|season|episode|anime|ova|oad|mp4|mkv|4k)\b|电影|影视|动漫|动画|美剧|日剧|韩剧|综艺)`)
 
+	// File-extension hard signals (never let .pdf/.epub leak into games/software)
+	reExtBook = regexp.MustCompile(`(?i)\.(pdf|epub|mobi|azw3|djvu|cbz|cbr)(\b|$)`)
 	reSigBooksStrong = regexp.MustCompile(`(?i)(\.(epub|mobi|azw3|djvu|cbz|cbr|pdf)\b|\b(ebook|e-?book|audiobook|light\s*novel|magazine|textbook|o'reilly|manning|packt)\b|电子书|实体书|扫描版|精校版|全本小说|轻小说|漫画全集|教材|pdf合集|kindle)`)
 	reSigBooksWeak   = regexp.MustCompile(`(?i)(\b(epub|mobi|pdf|book|novel|manga|comic|manhwa)\b|图书|书籍|小说|漫画|杂志)`)
 
@@ -242,7 +244,9 @@ func ClassifyItem(item RawItem) ClassificationResult {
 		scores[CatVideo] += 1.2
 	}
 
-	if reSigBooksStrong.MatchString(blob) {
+	if reExtBook.MatchString(item.Title) {
+		scores[CatBooks] += 6.0
+	} else if reSigBooksStrong.MatchString(blob) {
 		scores[CatBooks] += 4.0
 	} else if reSigBooksWeak.MatchString(blob) {
 		scores[CatBooks] += 1.2
