@@ -235,7 +235,7 @@ fun TriStateAdultButton(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     var lastTapMs by remember { mutableLongStateOf(0L) }
-    var pendingSingleTap by remember { remember { mutableStateOfJob() } }
+    var pendingSingleTap by remember { androidx.compose.runtime.mutableStateOf<Job?>(null) }
 
     val bgColor by animateColorAsState(
         targetValue = when (mode) {
@@ -306,8 +306,6 @@ fun TriStateAdultButton(
         }
     }
 }
-
-private fun mutableStateOfJob() = androidx.compose.runtime.mutableStateOf<Job?>(null)
 
 @Composable
 fun ZineFilterPill(
