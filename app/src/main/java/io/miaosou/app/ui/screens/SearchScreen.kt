@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -46,7 +47,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Stop
@@ -78,6 +81,7 @@ import androidx.compose.ui.unit.sp
 import io.miaosou.app.data.FoldedCard
 import io.miaosou.app.data.ResourceLink
 import io.miaosou.app.data.SearchMode
+import io.miaosou.app.data.SortOrder
 import io.miaosou.app.engine.EngineStatus
 import io.miaosou.app.ui.MiaoSouViewModel
 import io.miaosou.app.ui.theme.MiaoTheme
@@ -241,9 +245,11 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
 
         Spacer(Modifier.height(8.dp))
 
-        // Three-in-One Mode Switcher
+        // Three-in-One Mode Switcher + Reset / Sort row
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -254,10 +260,17 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                     onClick = { vm.setMode(mode) },
                 )
             }
+            if (ui.currentPage >= 1 && !ui.isSearching) {
+                ZineFilterPill(
+                    label = "回到最新",
+                    selected = false,
+                    onClick = { vm.resetCurrentKeyword() },
+                )
+            }
         }
 
-        // Cloud Type Quick Filter Pills (shown when results exist in Pan/Posts mode)
-        if (ui.cards.isNotEmpty() && ui.mode != SearchMode.DISCOVER) {
+        // Sort Order + Cloud Type Quick Filter Pills
+        if (ui.cards.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier
@@ -265,15 +278,26 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                cloudFilterOptions.forEach { (key, label) ->
-                    val count = if (key == "all") ui.cards.size else ui.cards.count { it.cloudTypes.any { t -> t.equals(key, true) } }
-                    if (key == "all" || count > 0) {
-                        ZineFilterPill(
-                            label = label,
-                            selected = ui.selectedCloudFilter == key,
-                            badge = count.toString(),
-                            onClick = { vm.setCloudFilter(key) },
-                        )
+                SortOrder.entries.forEach { order ->
+                    ZineFilterPill(
+                        label = order.label,
+                        selected = ui.sortOrder == order,
+                        onClick = { vm.setSortOrder(order) },
+                    )
+                }
+                if (ui.mode != SearchMode.DISCOVER) {
+                    cloudFilterOptions.forEach { (key, label) ->
+                        val count = if (key == "all") ui.cards.size else ui.cards.count { it.cloudTypes.any { t -> t.equals(key, true) } }
+                        if (key != "all" && count > 0) {
+                            ZineFilterPill(
+                                label = label,
+                                selected = ui.selectedCloudFilter == key,
+                                badge = count.toString(),
+                                onClick = {
+                                    vm.setCloudFilter(if (ui.selectedCloudFilter == key) "all" else key)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -312,7 +336,7 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                 } else if (ui.doneInfo != null) {
                     val d = ui.doneInfo!!
                     Text(
-                        text = "完成 · 原始 ${d.totalRaw} 条 → 折叠为 ${d.totalFolded} 张卡 · 命中 ${d.sourcesHit} 源 · 耗时 ${d.elapsedMs}ms（长按卡片可拉黑频道）",
+                        text = "第 ${ui.currentPage} 轮完成 · 累计 ${ui.cards.size} 张不重复卡 · 已跳过 ${ui.totalSkippedSeen} 条重复 · 耗时 ${d.elapsedMs}ms（再点「开搜」或滑到底可继续深挖）",
                         color = c.inkMuted,
                         fontSize = 11.sp,
                     )
@@ -393,6 +417,42 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                         },
                         onOpenUrl = { url -> openExternalUrl(context, url, vm) },
                     )
+                }
+
+                // Deep-digging footer card (spans full grid width)
+                if (visibleCards.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        StickerCard(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            onClick = { if (!ui.isSearching) vm.digMore() },
+                            containerColor = if (ui.hasMore) c.accentPrimary else c.cardElevated,
+                            shadowOffset = 3.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = if (ui.isSearching) Icons.Rounded.Refresh else Icons.Rounded.Explore,
+                                    contentDescription = null,
+                                    tint = if (ui.hasMore) c.onAccentPrimary else c.inkSecondary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = when {
+                                        ui.isSearching -> "正在深挖第 ${ui.currentPage + 1} 轮历史与扩展源…"
+                                        ui.hasMore -> "继续深挖第 ${ui.currentPage + 1} 轮（沿历史游标翻页 + 唤醒更多源，跳过已看）"
+                                        else -> "已挖到当前源库历史底部 · 点右上「回到最新」可重新检索"
+                                    },
+                                    color = if (ui.hasMore) c.onAccentPrimary else c.inkSecondary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

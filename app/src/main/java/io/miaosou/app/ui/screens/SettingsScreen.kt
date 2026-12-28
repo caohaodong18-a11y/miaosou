@@ -54,6 +54,7 @@ fun SettingsScreen(vm: MiaoSouViewModel, isWide: Boolean) {
     var remoteUrlInput by remember(state.remoteBackendUrl) { mutableStateOf(state.remoteBackendUrl) }
     var proxyInput by remember(state.proxyUrl) { mutableStateOf(state.proxyUrl) }
     var mirrorInput by remember(state.tgMirror) { mutableStateOf(state.tgMirror) }
+    var subUrlInput by remember(state.subscriptionUrl) { mutableStateOf(state.subscriptionUrl) }
 
     val exportFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -137,8 +138,22 @@ fun SettingsScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
+                            Text("严格关键词相关性过滤", color = c.inkPrimary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                            Text("自动剔除标题和正文完全不含关键词的无关杂贴", color = c.inkMuted, fontSize = 11.5.sp)
+                        }
+                        Switch(
+                            checked = state.strictMatch,
+                            onCheckedChange = { strict -> vm.store.mutate { it.copy(strictMatch = strict) } },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text("启用 PanSou 第三方资源插件", color = c.inkPrimary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                            Text("网盘模式下并发叠加 100+ 聚合插件（仅成人模式下自动停用）", color = c.inkMuted, fontSize = 11.5.sp)
+                            Text("网盘模式下按梯队调度全部 75 个内置插件（仅成人模式下自动停用）", color = c.inkMuted, fontSize = 11.5.sp)
                         }
                         Switch(
                             checked = state.pluginsEnabled,
@@ -217,6 +232,29 @@ fun SettingsScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                         colors = ButtonDefaults.buttonColors(containerColor = c.accentPrimary, contentColor = c.onAccentPrimary),
                     ) {
                         Text("热更新网络配置", fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+        }
+
+        // 3.5 Remote Channel Subscription (1-click refresh without reinstalling APK)
+        item {
+            StickerCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("远程活跃频道订阅源", color = c.inkPrimary, fontWeight = FontWeight.ExtraBold)
+                    Text("默认指向喵搜 GitHub 仓库的实测活跃频道清单，点一下即可热更新，无需重装 APK", color = c.inkMuted, fontSize = 11.5.sp)
+                    OutlinedTextField(
+                        value = subUrlInput,
+                        onValueChange = { subUrlInput = it },
+                        label = { Text("订阅源 JSON URL") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = { vm.refreshRemoteSubscription(subUrlInput) },
+                        colors = ButtonDefaults.buttonColors(containerColor = c.accentPrimary, contentColor = c.onAccentPrimary),
+                    ) {
+                        Text("立即拉取并合并最新活跃源", fontWeight = FontWeight.Black)
                     }
                 }
             }

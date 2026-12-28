@@ -3,11 +3,21 @@ package io.miaosou.app.data
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+const val DEFAULT_SUBSCRIPTION_URL =
+    "https://raw.githubusercontent.com/caohaodong18-a11y/miaosou/main/presets/channels.json"
+
 @Serializable
 enum class SearchMode(val apiValue: String, val label: String) {
     PAN("pan", "网盘资源"),
     POSTS("posts", "TG 纯帖"),
     DISCOVER("discover", "全网发现"),
+}
+
+@Serializable
+enum class SortOrder(val apiValue: String, val label: String) {
+    RELEVANCE("relevance", "综合相关"),
+    NEWEST("newest", "最新发布"),
+    SOURCES("sources", "来源最多"),
 }
 
 /**
@@ -48,10 +58,33 @@ enum class AccentPalettePreset(
 data class ChannelSource(
     val username: String,
     val title: String,
-    val category: String = "general", // media | software | books | general | adult
-    val isAdult: Boolean = false,
+    val category: String = "general", // media | software | games | books | general | adult
+    @SerialName("is_adult") val isAdult: Boolean = false,
     val enabled: Boolean = true,
+    val tier: Int = 1,
     val description: String = "",
+)
+
+@Serializable
+data class ChannelHealthInfo(
+    val channel: String = "",
+    @SerialName("ok_count") val okCount: Int = 0,
+    @SerialName("fail_count") val failCount: Int = 0,
+    @SerialName("hit_count") val hitCount: Int = 0,
+    @SerialName("consecutive_fails") val consecutiveFails: Int = 0,
+    @SerialName("last_error") val lastError: String = "",
+    val healthy: Boolean = true,
+)
+
+@Serializable
+data class SourceHealthResponse(
+    val sources: List<ChannelHealthInfo> = emptyList(),
+)
+
+@Serializable
+data class PresetsFileResponse(
+    @SerialName("schema_version") val schemaVersion: Int = 1,
+    val channels: List<ChannelSource> = emptyList(),
 )
 
 @Serializable
@@ -100,6 +133,12 @@ data class StreamRequestPayload(
     val kw: String,
     val mode: String,
     @SerialName("adult_mode") val adultMode: String,
+    val page: Int = 1,
+    val cursors: Map<String, String> = emptyMap(),
+    @SerialName("seen_ids") val seenIds: List<String> = emptyList(),
+    @SerialName("seen_urls") val seenUrls: List<String> = emptyList(),
+    @SerialName("strict_match") val strictMatch: Boolean = true,
+    @SerialName("sort_by") val sortBy: String = "relevance",
     val channels: List<String> = emptyList(),
     @SerialName("adult_channels") val adultChannels: List<String> = emptyList(),
     @SerialName("plugins_enabled") val pluginsEnabled: Boolean = true,
@@ -125,10 +164,14 @@ data class BatchEventData(
 
 @Serializable
 data class DoneEventData(
+    val page: Int = 1,
     @SerialName("total_raw") val totalRaw: Int = 0,
     @SerialName("total_folded") val totalFolded: Int = 0,
+    @SerialName("skipped_seen") val skippedSeen: Int = 0,
     @SerialName("elapsed_ms") val elapsedMs: Long = 0,
     @SerialName("sources_hit") val sourcesHit: Int = 0,
+    @SerialName("has_more") val hasMore: Boolean = false,
+    @SerialName("next_cursors") val nextCursors: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -139,19 +182,21 @@ data class RuntimeConfigPayload(
 
 @Serializable
 data class MiaoSouState(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val themeMode: ThemeMode = ThemeMode.AUTO,
     val accentPreset: AccentPalettePreset = AccentPalettePreset.ZINE_ACID,
     val useRemoteBackend: Boolean = false,
     val remoteBackendUrl: String = "",
     val proxyUrl: String = "",
     val tgMirror: String = "",
+    val subscriptionUrl: String = DEFAULT_SUBSCRIPTION_URL,
+    val strictMatch: Boolean = true,
     val pluginsEnabled: Boolean = true,
     val channels: List<ChannelSource> = defaultChannelSources(),
     val blockedChannels: List<String> = emptyList(),
     val blockedKeywords: List<String> = emptyList(),
     val bookmarks: List<BookmarkItem> = emptyList(),
-    val bookmarkFolders: List<String> = listOf("默认收藏", "影视动漫", "软件工具", "稍后看"),
+    val bookmarkFolders: List<String> = listOf("默认收藏", "影视动漫", "软件工具", "游戏资源", "稍后看"),
     val searchHistory: List<String> = emptyList(),
 )
 
@@ -161,7 +206,7 @@ data class MiaoSouState(
 @Serializable
 data class MiaoSouBackupBundle(
     val app: String = "MiaoSou",
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val exportedAtMs: Long = System.currentTimeMillis(),
     val channels: List<ChannelSource>,
     val blockedChannels: List<String>,
@@ -170,41 +215,31 @@ data class MiaoSouBackupBundle(
     val bookmarkFolders: List<String>,
     val tgMirror: String = "",
     val proxyUrl: String = "",
+    val subscriptionUrl: String = DEFAULT_SUBSCRIPTION_URL,
 )
 
 fun defaultChannelSources(): List<ChannelSource> = listOf(
-    // Media
-    ChannelSource("tgsearchers7", "TG 综合资源站", "media", false, true, "综合影视动漫网盘高产频道"),
-    ChannelSource("Quark_Movies", "夸克影视精选", "media", false, true, "4K/高码率夸克网盘影视"),
-    ChannelSource("Aliyun_4K_Movies", "阿里4K影视", "media", false, true, "阿里云盘蓝光/4K电影剧集"),
-    ChannelSource("ucquark", "UC/夸克资源库", "media", false, true, "多网盘同步影视与剧集"),
-    ChannelSource("yunpanpan", "云盘盘综合", "media", false, true, "热门网盘资源聚合"),
-    ChannelSource("PanjClub", "盘友俱乐部", "media", false, true, "多网盘影视纪录片分享"),
-    ChannelSource("tianyirigeng", "天翼日更", "media", false, true, "天翼云盘每日更新"),
-    ChannelSource("xx123pan", "123云盘资源", "media", false, true, "不限速 123 云盘影视软件"),
-    ChannelSource("shareAliyun", "阿里云盘分享", "media", false, true, "老牌阿里云盘资源频道"),
-    ChannelSource("bdwpzhpd", "百度网盘综合", "media", false, true, "百度网盘大合集"),
-    ChannelSource("oneonefive", "115网盘精选", "media", false, true, "115 高码影视与合集"),
-    ChannelSource("guaguale115", "刮刮乐115", "media", false, true, "115/磁力精品影视"),
-    ChannelSource("AnimeShareCN", "动漫资源分享", "media", false, true, "新番/剧场版/无损OST"),
-    ChannelSource("FLAC_Music_Share", "无损音乐库", "media", false, true, "FLAC/Hi-Res 专辑分享"),
-    // Software & APK
-    ChannelSource("AppPie", "AppPie 软件派", "software", false, true, "精选安卓/桌面效率工具"),
-    ChannelSource("awesome_apk", "Awesome APK", "software", false, true, "开源与精选 Android APK"),
-    ChannelSource("Android_App_Share", "安卓软件分享", "software", false, true, "实用安卓工具与更新"),
-    ChannelSource("NewlearnerChannel", "Newlearnerの自留地", "software", false, true, "科技资讯与软件推荐"),
-    ChannelSource("zaihuapd", "在花频道", "software", false, true, "科技/软件/数字生活"),
-    ChannelSource("geek_tools_share", "极客工具箱", "software", false, true, "开发者与效率神器"),
-    ChannelSource("windows_soft_cn", "PC 软件精选", "software", false, true, "Windows/Mac 便携工具"),
-    // Books & General
-    ChannelSource("book_share_cn", "电子书库", "books", false, true, "EPUB/PDF/Kindle 书籍"),
-    ChannelSource("pdf_study_hub", "学习资料库", "books", false, true, "技术书籍、教程与公开课"),
-    ChannelSource("lightnovel_share", "轻小说与漫画", "books", false, true, "轻小说/日漫网盘合集"),
-    ChannelSource("zyfb123", "资源发布综合", "general", false, true, "全品类网盘与文档资料"),
-    // Adult / Niche (strictly isolated)
-    ChannelSource("jav_magnet_hub", "日系磁力索引", "adult", true, true, "成人向磁力与番号索引"),
-    ChannelSource("acg_r18_archive", "ACG 里区归档", "adult", true, true, "本子/同人/成人向ACG"),
-    ChannelSource("cos_photo_r18", "写真与图集归档", "adult", true, true, "私房/Cosplay 套图资源"),
-    ChannelSource("galgame_r18_cn", "Galgame/视觉小说", "adult", true, true, "汉化拔作/视觉小说资源"),
-    ChannelSource("nsfw_pan_share", "里区网盘分享", "adult", true, true, "小众成人向网盘合集"),
+    // Fallback bootstrap set; engine /api/v2/presets automatically hydrates all 144 live-probed channels on first boot.
+    ChannelSource("tgsearchers7", "资源宇宙7", "media", false, true, 1, "综合影视动漫网盘高产频道"),
+    ChannelSource("Quark_Movies", "夸克云盘影视资源频道", "media", false, true, 1, "4K/高码率夸克网盘影视"),
+    ChannelSource("Aliyun_4K_Movies", "阿里/夸克/百度4K影视", "media", false, true, 1, "蓝光/4K电影剧集"),
+    ChannelSource("ucquark", "夸克百度UC迅雷资源分享", "media", false, true, 1, "多网盘同步影视"),
+    ChannelSource("PanjClub", "盘酱酱Club", "media", false, true, 1, "多网盘影视纪录片"),
+    ChannelSource("xx123pan", "123云盘资源频道", "media", false, true, 1, "不限速 123 云盘资源"),
+    ChannelSource("shareAliyun", "阿里云盘发布频道", "media", false, true, 1, "老牌阿里云盘资源"),
+    ChannelSource("bdwpzhpd", "百度网盘综合频道", "media", false, true, 1, "百度网盘综合资源"),
+    ChannelSource("jnjy_5", "电影资源频道(4K/REMUX)", "media", false, true, 1, "4K/原盘电影"),
+    ChannelSource("yunpanxunlei", "网盘资源收藏(迅雷)", "media", false, true, 1, "迅雷云盘资源"),
+    ChannelSource("AppPie", "AppPie", "software", false, true, 1, "精选安卓/桌面效率工具"),
+    ChannelSource("appmew", "APP喵 - 软件资源共享", "software", false, true, 1, "安卓 APK 与极客软件"),
+    ChannelSource("abskoop", "ahhhhfs｜A姐分享", "software", false, true, 1, "奇趣软件与全网干货"),
+    ChannelSource("apkdone", "APKDone Official", "software", false, true, 1, "Android APK 资源"),
+    ChannelSource("NewlearnerChannel", "Newlearnerの自留地", "software", false, true, 1, "科技资讯与软件推荐"),
+    ChannelSource("zaihuapd", "在花科技圈", "software", false, true, 1, "科技/软件/数字生活"),
+    ChannelSource("LSPosed", "LSPosed", "software", false, true, 2, "安卓玩机框架"),
+    ChannelSource("Revanced_Extended", "ReVanced Extended", "software", false, true, 2, "开源增强版应用"),
+    ChannelSource("NsSwitchGame", "switch ns 游戏资源", "games", false, true, 1, "Switch NSP/XCI 游戏"),
+    ChannelSource("PCGamesFreeDownload", "PC Games Free", "games", false, true, 2, "PC 单机与多平台游戏"),
+    ChannelSource("fc2_share", "FC2每日推荐", "adult", true, true, 1, "成人向精选推荐"),
+    ChannelSource("pikpak_share_cn", "PIKPAK资源分享", "adult", true, true, 1, "里区 PikPak 资源"),
 )

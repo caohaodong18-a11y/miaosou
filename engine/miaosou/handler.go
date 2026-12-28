@@ -14,9 +14,20 @@ import (
 	"pansou/service"
 )
 
-const EngineVersion = "1.0.2-miaosou"
+const EngineVersion = "1.1.0-miaosou"
 
-// RegisterRoutes mounts MiaoSou v2 streaming, discovery, presets, and runtime-config APIs.
+// T1 fast high-yield PanSou plugins used on Page 1; remaining plugins wake up on Page 2+ deep digging.
+var fastPluginSet = map[string]struct{}{
+	"quarksoo": {}, "quark4k": {}, "quarkres": {}, "quarktv": {},
+	"pansearch": {}, "hunhepan": {}, "aipan": {}, "clmao": {},
+	"cldi": {}, "nyaa": {}, "thepiratebay": {}, "u3c3": {},
+	"gying": {}, "hdmoli": {}, "libvio": {}, "dy4k": {},
+	"dygang": {}, "feikuai": {}, "pan365": {}, "panlian": {},
+	"yingso": {}, "yunso": {}, "yunsou": {}, "sousou": {},
+	"miosou": {}, "nsgame": {}, "xb6v": {}, "zxzj": {},
+}
+
+// RegisterRoutes mounts MiaoSou v2 streaming, deep pagination, discovery, presets, health, and runtime-config APIs.
 func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService) {
 	v2 := apiGroup.Group("/v2")
 	{
@@ -34,6 +45,17 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService)
 				"runtime_config": GetRuntimeConfig(),
 				"tg":             service.TGReachabilitySnapshot(),
 			})
+		})
+
+		v2.GET("/health/sources", func(c *gin.Context) {
+			c.JSON(http.StatusOK, gin.H{
+				"sources": SnapshotChannelHealth(),
+			})
+		})
+
+		v2.POST("/health/reset", func(c *gin.Context) {
+			ResetChannelHealth()
+			c.JSON(http.StatusOK, gin.H{"status": "reset"})
 		})
 
 		v2.GET("/presets", func(c *gin.Context) {
@@ -80,6 +102,7 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService)
 				AdultMode: AdultMode(c.DefaultQuery("adult_mode", string(AdultOff))),
 				TGMirror:  c.Query("tg_mirror"),
 				ProxyURL:  c.Query("proxy_url"),
+				SortBy:    c.DefaultQuery("sort_by", "relevance"),
 			}
 			if chs := c.Query("channels"); chs != "" {
 				req.Channels = splitCSV(chs)
@@ -116,6 +139,83 @@ func writeSSE(w http.ResponseWriter, flusher http.Flusher, mu *sync.Mutex, event
 	}
 }
 
+type chanTask struct {
+	name        string
+	isAdult     bool
+	beforeMsgID string
+}
+
+// selectTieredChannels picks healthy T1 channels on Page 1, and on Page 2+ simultaneously
+// paginates prior-page channels deeper via &before= cursors while waking up the next batch of T2 channels.
+func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[string]string) ([]chanTask, bool) {
+	const t1BatchSize = 26
+	const t2BatchSize = 26
+
+	// Order healthy channels first, demoted dead channels last
+	var healthy, demoted []string
+	for _, ch := range pool {
+		n := normalizeChannelName(ch)
+		if n == "" {
+			continue
+		}
+		if IsChannelDemoted(n) {
+			demoted = append(demoted, ch)
+		} else {
+			healthy = append(healthy, ch)
+		}
+	}
+	ordered := append(healthy, demoted...)
+
+	if page <= 1 {
+		limit := t1BatchSize
+		if limit > len(ordered) {
+			limit = len(ordered)
+		}
+		tasks := make([]chanTask, 0, limit)
+		for _, ch := range ordered[:limit] {
+			tasks = append(tasks, chanTask{name: ch, isAdult: isAdult})
+		}
+		hasMore := len(ordered) > limit || len(tasks) > 0
+		return tasks, hasMore
+	}
+
+	// Page >= 2:
+	// 1. Advance history cursor (&before=) on up to 16 active channels that returned a cursor
+	var tasks []chanTask
+	scheduled := make(map[string]struct{})
+	cursorUsed := 0
+	for _, ch := range ordered {
+		if cursorUsed >= 16 {
+			break
+		}
+		norm := normalizeChannelName(ch)
+		if cur, ok := cursors[norm]; ok && cur != "" {
+			tasks = append(tasks, chanTask{name: ch, isAdult: isAdult, beforeMsgID: cur})
+			scheduled[norm] = struct{}{}
+			cursorUsed++
+		}
+	}
+
+	// 2. Wake up the next untouched T2 slice of channels
+	t2Start := t1BatchSize + (page-2)*t2BatchSize
+	if t2Start < len(ordered) {
+		t2End := t2Start + t2BatchSize
+		if t2End > len(ordered) {
+			t2End = len(ordered)
+		}
+		for _, ch := range ordered[t2Start:t2End] {
+			norm := normalizeChannelName(ch)
+			if _, ok := scheduled[norm]; !ok {
+				tasks = append(tasks, chanTask{name: ch, isAdult: isAdult})
+				scheduled[norm] = struct{}{}
+			}
+		}
+	}
+
+	hasMoreT2 := (t1BatchSize + (page-1)*t2BatchSize) < len(ordered)
+	return tasks, hasMoreT2 || cursorUsed > 0
+}
+
 func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req StreamRequest) {
 	kw := strings.TrimSpace(req.Keyword)
 	if kw == "" {
@@ -128,8 +228,15 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 	if req.AdultMode == "" {
 		req.AdultMode = AdultOff
 	}
+	page := req.Page
+	if page <= 0 {
+		page = 1
+	}
+	strictMatch := true
+	if req.StrictMatch != nil {
+		strictMatch = *req.StrictMatch
+	}
 
-	// Prepare SSE headers (disable proxy/middleware buffering)
 	w := c.Writer
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache, no-transform")
@@ -143,24 +250,33 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 	}
 
 	start := time.Now()
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 22*time.Second)
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 24*time.Second)
 	defer cancel()
 
 	client := BuildHTTPClient(req.ProxyURL, 10*time.Second)
 	tgBase := ResolveTGBaseURL(req.TGMirror)
 	filter := NewFilterConfig(req.AdultMode, req.BlockedChannels, req.BlockedKeywords)
-	agg := NewFoldingAggregator(filter, kw)
+	agg := NewFoldingAggregatorWithOptions(filter, AggregatorOptions{
+		Keyword:     kw,
+		StrictMatch: strictMatch,
+		SortBy:      req.SortBy,
+		SeenIDs:     req.SeenIDs,
+		SeenURLs:    req.SeenURLs,
+	})
 
 	var writeMu sync.Mutex
+	var cursorMu sync.Mutex
+	nextCursors := make(map[string]string, len(req.Cursors)+16)
+	for k, v := range req.Cursors {
+		nextCursors[normalizeChannelName(k)] = v
+	}
+
 	var doneTasks atomic.Int32
 	var sourcesHit atomic.Int32
+	var anyNewCursor atomic.Bool
 
-	// Determine target channel pools strictly respecting AdultMode
-	type chanTask struct {
-		name    string
-		isAdult bool
-	}
 	var tasks []chanTask
+	hasMoreChannels := false
 
 	if req.Mode == ModePan || req.Mode == ModePosts {
 		if req.AdultMode == AdultOff || req.AdultMode == AdultMixed {
@@ -168,8 +284,10 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 			if len(chs) == 0 {
 				chs = DefaultConventionalChannelNames()
 			}
-			for _, ch := range chs {
-				tasks = append(tasks, chanTask{name: ch, isAdult: false})
+			picked, more := selectTieredChannels(chs, false, page, nextCursors)
+			tasks = append(tasks, picked...)
+			if more {
+				hasMoreChannels = true
 			}
 		}
 		if req.AdultMode == AdultMixed || req.AdultMode == AdultOnly {
@@ -177,23 +295,51 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 			if len(achs) == 0 {
 				achs = DefaultAdultChannelNames()
 			}
-			for _, ch := range achs {
-				tasks = append(tasks, chanTask{name: ch, isAdult: true})
+			picked, more := selectTieredChannels(achs, true, page, nextCursors)
+			tasks = append(tasks, picked...)
+			if more {
+				hasMoreChannels = true
 			}
 		}
 	}
 
-	usePlugins := req.Mode == ModePan && req.AdultMode != AdultOnly && searchSvc != nil
+	// Tiered PanSou plugin scheduling:
+	// Page 1 -> fast T1 plugins; Page 2 -> wake up all remaining T2 plugins (up to all 78!)
+	var pluginsToRun []string
+	hasMorePlugins := false
+	usePlugins := req.Mode == ModePan && req.AdultMode != AdultOnly && searchSvc != nil && searchSvc.GetPluginManager() != nil
 	if req.PluginsEnabled != nil && !*req.PluginsEnabled {
 		usePlugins = false
 	}
+	if usePlugins {
+		var t1Plugs, t2Plugs []string
+		for _, p := range searchSvc.GetPluginManager().GetPlugins() {
+			name := p.Name()
+			if _, fast := fastPluginSet[name]; fast {
+				t1Plugs = append(t1Plugs, name)
+			} else {
+				t2Plugs = append(t2Plugs, name)
+			}
+		}
+		if page == 1 {
+			pluginsToRun = t1Plugs
+			if len(pluginsToRun) == 0 {
+				pluginsToRun = t2Plugs
+			}
+			hasMorePlugins = len(t2Plugs) > 0
+		} else if page == 2 && len(t2Plugs) > 0 {
+			pluginsToRun = t2Plugs
+		} else {
+			usePlugins = false
+		}
+	}
 
 	totalTasks := len(tasks)
-	if usePlugins {
+	if usePlugins && len(pluginsToRun) > 0 {
 		totalTasks++
 	}
 	if req.Mode == ModeDiscover {
-		totalTasks += 5 // bing, ddg, yandex, tgstat, tggraph
+		totalTasks += 5
 	}
 	if totalTasks == 0 {
 		totalTasks = 1
@@ -222,13 +368,13 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		}
 	}
 
-	emitProgress("starting")
+	emitProgress(fmt.Sprintf("第 %d 轮检索启动", page))
 
 	var wg sync.WaitGroup
 
-	// 1. Concurrent TG channel scraping with bounded concurrency semaphore
+	// 1. Concurrent TG channel scraping with bounded concurrency + history cursor tracking
 	if len(tasks) > 0 {
-		sem := make(chan struct{}, 10)
+		sem := make(chan struct{}, 12)
 		for _, t := range tasks {
 			wg.Add(1)
 			go func(task chanTask) {
@@ -243,24 +389,36 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 				case <-ctx.Done():
 					return
 				}
-				items, err := ScrapeTGChannel(ctx, client, tgBase, task.name, kw, task.isAdult, req.Mode, req.MaxPerChannel)
-				if err == nil && len(items) > 0 {
-					emitBatch("tg:"+task.name, items)
+				items, oldestID, err := ScrapeTGChannel(ctx, client, tgBase, task.name, kw, task.beforeMsgID, task.isAdult, req.Mode, req.MaxPerChannel)
+				if err == nil {
+					norm := normalizeChannelName(task.name)
+					cursorMu.Lock()
+					if oldestID != "" && oldestID != task.beforeMsgID {
+						nextCursors[norm] = oldestID
+						anyNewCursor.Store(true)
+					} else if task.beforeMsgID != "" {
+						// Reached beginning of history for this channel
+						delete(nextCursors, norm)
+					}
+					cursorMu.Unlock()
+					if len(items) > 0 {
+						emitBatch("tg:"+task.name, items)
+					}
 				}
 			}(t)
 		}
 	}
 
-	// 2. PanSou built-in plugin aggregator (only for ModePan when AdultMode != only)
-	if usePlugins {
+	// 2. Tiered PanSou plugin aggregator
+	if usePlugins && len(pluginsToRun) > 0 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			defer func() {
 				doneTasks.Add(1)
-				emitProgress("plugins")
+				emitProgress(fmt.Sprintf("plugins:T%d(%d)", page, len(pluginsToRun)))
 			}()
-			resp, err := searchSvc.Search(kw, nil, 0, false, "all", "plugin", nil, nil, nil)
+			resp, err := searchSvc.Search(kw, nil, 0, page > 1, "all", "plugin", pluginsToRun, nil, nil)
 			if err != nil {
 				return
 			}
@@ -294,7 +452,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		}()
 	}
 
-	// 3. Web discovery mode (Bing, DuckDuckGo, Yandex, TGStat)
+	// 3. Web + TG Graph discovery mode
 	if req.Mode == ModeDiscover {
 		discoverAdult := req.AdultMode == AdultOnly
 		discoverQuery := kw
@@ -324,7 +482,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 				}
 			}(d.name, d.fn)
 		}
-		// Also mine related & newly mentioned public channels directly from TG graph
+
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -339,6 +497,11 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 					seeds = DefaultAdultChannelNames()
 				}
 			}
+			// Shift seed window by page so page 2+ mines deeper seed channels
+			if page > 1 && len(seeds) > 8 {
+				offset := ((page - 1) * 8) % len(seeds)
+				seeds = append(seeds[offset:], seeds[:offset]...)
+			}
 			items, err := DiscoverFromTGGraph(ctx, client, tgBase, kw, seeds, discoverAdult)
 			if err == nil && len(items) > 0 {
 				emitBatch("discover:tggraph", items)
@@ -348,11 +511,16 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 
 	wg.Wait()
 
-	totalRaw, totalFolded := agg.Stats()
+	totalRaw, totalFolded, skippedSeen := agg.Stats()
+	hasMore := hasMoreChannels || hasMorePlugins || anyNewCursor.Load()
 	writeSSE(w, flusher, &writeMu, "done", DoneEvent{
+		Page:        page,
 		TotalRaw:    totalRaw,
 		TotalFolded: totalFolded,
+		SkippedSeen: skippedSeen,
 		ElapsedMs:   time.Since(start).Milliseconds(),
 		SourcesHit:  int(sourcesHit.Load()),
+		HasMore:     hasMore,
+		NextCursors: nextCursors,
 	})
 }

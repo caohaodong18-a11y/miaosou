@@ -8,7 +8,7 @@ type SearchMode string
 const (
 	ModePan      SearchMode = "pan"      // Cloud drive / magnet resources (TG channels + PanSou plugins)
 	ModePosts    SearchMode = "posts"    // Raw Telegram public posts (software, direct links, discussions, images)
-	ModeDiscover SearchMode = "discover" // Web discovery (Bing / DuckDuckGo / Yandex site:t.me/s/ + TGStat)
+	ModeDiscover SearchMode = "discover" // Web discovery + TG graph channel discovery
 )
 
 // AdultMode models the tri-state adult content toggle:
@@ -25,17 +25,23 @@ const (
 
 // StreamRequest is the payload accepted by POST /api/v2/stream.
 type StreamRequest struct {
-	Keyword         string     `json:"kw"`
-	Mode            SearchMode `json:"mode"`
-	AdultMode       AdultMode  `json:"adult_mode"`
-	Channels        []string   `json:"channels,omitempty"`
-	AdultChannels   []string   `json:"adult_channels,omitempty"`
-	PluginsEnabled  *bool      `json:"plugins_enabled,omitempty"`
-	BlockedChannels []string   `json:"blocked_channels,omitempty"`
-	BlockedKeywords []string   `json:"blocked_keywords,omitempty"`
-	TGMirror        string     `json:"tg_mirror,omitempty"`
-	ProxyURL        string     `json:"proxy_url,omitempty"`
-	MaxPerChannel   int        `json:"max_per_channel,omitempty"`
+	Keyword         string            `json:"kw"`
+	Mode            SearchMode        `json:"mode"`
+	AdultMode       AdultMode         `json:"adult_mode"`
+	Page            int               `json:"page,omitempty"`             // 1-based deep-digging page
+	Cursors         map[string]string `json:"cursors,omitempty"`          // channel -> oldest msgId for &before=
+	SeenIDs         []string          `json:"seen_ids,omitempty"`         // already-shown card IDs to exclude
+	SeenURLs        []string          `json:"seen_urls,omitempty"`        // already-shown URLs to exclude
+	StrictMatch     *bool             `json:"strict_match,omitempty"`     // default true: drop off-topic posts
+	SortBy          string            `json:"sort_by,omitempty"`          // "relevance" | "newest" | "sources"
+	Channels        []string          `json:"channels,omitempty"`         // active regular channels
+	AdultChannels   []string          `json:"adult_channels,omitempty"`   // active adult channels
+	PluginsEnabled  *bool             `json:"plugins_enabled,omitempty"`
+	BlockedChannels []string          `json:"blocked_channels,omitempty"`
+	BlockedKeywords []string          `json:"blocked_keywords,omitempty"`
+	TGMirror        string            `json:"tg_mirror,omitempty"`
+	ProxyURL        string            `json:"proxy_url,omitempty"`
+	MaxPerChannel   int               `json:"max_per_channel,omitempty"`
 }
 
 // ResourceLink represents a single deduplicated cloud/magnet/direct URL attached to a card.
@@ -56,7 +62,7 @@ type RawItem struct {
 	Kind           string // "pan" | "post" | "channel" | "web"
 	IsAdult        bool
 	Channel        string
-	Source         string // e.g. "tg:channel", "plugin:quarksoo", "discover:yandex"
+	Source         string // e.g. "tg:channel", "plugin:quarksoo", "discover:tggraph"
 	PostURL        string
 	Links          []ResourceLink
 	Images         []string
@@ -66,7 +72,6 @@ type RawItem struct {
 }
 
 // FoldedCard is the folded UI card streamed to clients.
-// Identical resources published across multiple channels collapse into one FoldedCard.
 type FoldedCard struct {
 	ID             string         `json:"id"`
 	GroupKey       string         `json:"group_key"`
@@ -92,9 +97,21 @@ type FoldedCard struct {
 type PresetChannel struct {
 	Username    string `json:"username"`
 	Title       string `json:"title"`
-	Category    string `json:"category"` // "media" | "software" | "books" | "general" | "adult"
+	Category    string `json:"category"` // "media" | "software" | "games" | "books" | "general" | "adult"
 	IsAdult     bool   `json:"is_adult"`
+	Tier        int    `json:"tier,omitempty"` // 1 = fast high-yield T1, 2 = extended deep T2
 	Description string `json:"description,omitempty"`
+}
+
+// ChannelHealth tracks runtime liveness for automatic dead-source demotion.
+type ChannelHealth struct {
+	Channel          string `json:"channel"`
+	OkCount          int    `json:"ok_count"`
+	FailCount        int    `json:"fail_count"`
+	HitCount         int    `json:"hit_count"`
+	ConsecutiveFails int    `json:"consecutive_fails"`
+	LastError        string `json:"last_error,omitempty"`
+	Healthy          bool   `json:"healthy"`
 }
 
 // RuntimeConfig holds hot-reloadable network settings.
@@ -119,8 +136,12 @@ type BatchEvent struct {
 
 // DoneEvent is emitted over SSE as event: done.
 type DoneEvent struct {
-	TotalRaw    int   `json:"total_raw"`
-	TotalFolded int   `json:"total_folded"`
-	ElapsedMs   int64 `json:"elapsed_ms"`
-	SourcesHit  int   `json:"sources_hit"`
+	Page        int               `json:"page"`
+	TotalRaw    int               `json:"total_raw"`
+	TotalFolded int               `json:"total_folded"`
+	SkippedSeen int               `json:"skipped_seen"`
+	ElapsedMs   int64             `json:"elapsed_ms"`
+	SourcesHit  int               `json:"sources_hit"`
+	HasMore     bool              `json:"has_more"`
+	NextCursors map[string]string `json:"next_cursors,omitempty"`
 }

@@ -315,7 +315,7 @@ func DiscoverFromTGGraph(ctx context.Context, client *http.Client, tgBase, keywo
 		if ctx.Err() != nil {
 			break
 		}
-		posts, err := ScrapeTGChannel(ctx, client, tgBase, seed, keyword, isAdult, ModePosts, 12)
+		posts, _, err := ScrapeTGChannel(ctx, client, tgBase, seed, keyword, "", isAdult, ModePosts, 12)
 		if err != nil {
 			continue
 		}

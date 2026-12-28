@@ -78,7 +78,6 @@ func normalizeChannelName(ch string) string {
 
 // Allow checks whether an item satisfies adult isolation, channel blacklist, and ad/keyword rules.
 func (f *FilterConfig) Allow(item RawItem) bool {
-	// 1. Strict tri-state adult isolation invariant
 	switch f.AdultMode {
 	case AdultOff:
 		if item.IsAdult {
@@ -89,17 +88,14 @@ func (f *FilterConfig) Allow(item RawItem) bool {
 			return false
 		}
 	case AdultMixed:
-		// allow both
 	}
 
-	// 2. Channel blacklist
 	if ch := normalizeChannelName(item.Channel); ch != "" {
 		if _, blocked := f.BlockedChannels[ch]; blocked {
 			return false
 		}
 	}
 
-	// 3. Built-in ad filter + user custom keywords/regexes
 	combined := strings.ToLower(item.Title + "\n" + item.Snippet)
 	for _, w := range f.BlockedWords {
 		if w != "" && strings.Contains(combined, w) {
@@ -122,7 +118,6 @@ func NormalizeGroupKey(kind, title string, links []ResourceLink) string {
 	clean = reQualityTag.ReplaceAllString(clean, " ")
 	clean = strings.ToLower(reNonWord.ReplaceAllString(clean, ""))
 
-	// Keep key bounded and deterministic; fallback to primary link URL if title is too short.
 	runes := []rune(clean)
 	if len(runes) >= 4 {
 		if len(runes) > 36 {
@@ -141,25 +136,49 @@ func stableCardID(groupKey string) string {
 	return hex.EncodeToString(sum[:8])
 }
 
+// AggregatorOptions configures strict relevance filtering, seen-item exclusion, and sort order.
+type AggregatorOptions struct {
+	Keyword     string
+	StrictMatch bool
+	SortBy      string // "relevance" | "newest" | "sources"
+	SeenIDs     []string
+	SeenURLs    []string
+}
+
 // FoldingAggregator incrementally filters, deduplicates, folds, and ranks incoming RawItems.
 type FoldingAggregator struct {
-	mu      sync.Mutex
-	keyword string
-	kwTerms []string
-	filter  *FilterConfig
-	cards   map[string]*FoldedCard
-	linkSet map[string]map[string]struct{} // groupKey -> set of normalized URLs
-	chanSet map[string]map[string]struct{} // groupKey -> set of channels
-	srcSet  map[string]map[string]struct{} // groupKey -> set of sources
-	rawCnt  int
+	mu          sync.Mutex
+	keyword     string
+	kwTerms     []string
+	strictMatch bool
+	sortBy      string
+	filter      *FilterConfig
+	seenIDs     map[string]struct{}
+	seenURLs    map[string]struct{}
+	cards       map[string]*FoldedCard
+	linkSet     map[string]map[string]struct{}
+	chanSet     map[string]map[string]struct{}
+	srcSet      map[string]map[string]struct{}
+	rawCnt      int
+	skippedSeen int
 }
 
 // NewFoldingAggregator creates a thread-safe streaming folder.
 func NewFoldingAggregator(filter *FilterConfig, keyword ...string) *FoldingAggregator {
 	kw := ""
 	if len(keyword) > 0 {
-		kw = strings.ToLower(strings.TrimSpace(keyword[0]))
+		kw = keyword[0]
 	}
+	return NewFoldingAggregatorWithOptions(filter, AggregatorOptions{
+		Keyword:     kw,
+		StrictMatch: false,
+		SortBy:      "relevance",
+	})
+}
+
+// NewFoldingAggregatorWithOptions creates a folder with strict relevance, seen exclusion, and sorting.
+func NewFoldingAggregatorWithOptions(filter *FilterConfig, opts AggregatorOptions) *FoldingAggregator {
+	kw := strings.ToLower(strings.TrimSpace(opts.Keyword))
 	var terms []string
 	if kw != "" {
 		for _, p := range strings.Fields(kw) {
@@ -168,18 +187,58 @@ func NewFoldingAggregator(filter *FilterConfig, keyword ...string) *FoldingAggre
 			}
 		}
 	}
+	seenIDMap := make(map[string]struct{}, len(opts.SeenIDs))
+	for _, id := range opts.SeenIDs {
+		if s := strings.TrimSpace(id); s != "" {
+			seenIDMap[s] = struct{}{}
+		}
+	}
+	seenURLMap := make(map[string]struct{}, len(opts.SeenURLs))
+	for _, u := range opts.SeenURLs {
+		if s := strings.ToLower(strings.TrimRight(strings.TrimSpace(u), "/")); s != "" {
+			seenURLMap[s] = struct{}{}
+		}
+	}
+	sortBy := opts.SortBy
+	if sortBy == "" {
+		sortBy = "relevance"
+	}
 	return &FoldingAggregator{
-		keyword: kw,
-		kwTerms: terms,
-		filter:  filter,
-		cards:   make(map[string]*FoldedCard, 64),
-		linkSet: make(map[string]map[string]struct{}, 64),
-		chanSet: make(map[string]map[string]struct{}, 64),
-		srcSet:  make(map[string]map[string]struct{}, 64),
+		keyword:     kw,
+		kwTerms:     terms,
+		strictMatch: opts.StrictMatch,
+		sortBy:      sortBy,
+		filter:      filter,
+		seenIDs:     seenIDMap,
+		seenURLs:    seenURLMap,
+		cards:       make(map[string]*FoldedCard, 64),
+		linkSet:     make(map[string]map[string]struct{}, 64),
+		chanSet:     make(map[string]map[string]struct{}, 64),
+		srcSet:      make(map[string]map[string]struct{}, 64),
 	}
 }
 
-// Ingest processes a batch of RawItems and returns only the cards that were created or updated.
+func (a *FoldingAggregator) matchesKeyword(title, snippet string) bool {
+	if a.keyword == "" {
+		return true
+	}
+	blob := strings.ToLower(title + "\n" + snippet)
+	if strings.Contains(blob, a.keyword) {
+		return true
+	}
+	if len(a.kwTerms) > 1 {
+		for _, t := range a.kwTerms {
+			if len([]rune(t)) >= 2 && strings.Contains(blob, t) {
+				return true
+			}
+		}
+		return false
+	}
+	// For single CJK/long term >= 4 runes, allow matching a 2-rune prefix or suffix only if strict is false
+	return false
+}
+
+// Ingest processes a batch of RawItems and returns only newly created or updated unseen cards.
 func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -189,7 +248,6 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 		if !a.filter.Allow(item) {
 			continue
 		}
-		a.rawCnt++
 		title := strings.TrimSpace(item.Title)
 		if title == "" {
 			title = firstLine(item.Snippet)
@@ -206,11 +264,42 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 			}
 		}
 
+		// Strict relevance filter (skip off-topic fallback posts except in discover mode)
+		if a.strictMatch && kind != "channel" && !a.matchesKeyword(title, item.Snippet) {
+			continue
+		}
+
 		groupKey := NormalizeGroupKey(kind, title, item.Links)
+		cardID := stableCardID(groupKey)
+
+		// Exclude already-seen cards from previous deep-digging pages
+		if _, alreadySeen := a.seenIDs[cardID]; alreadySeen {
+			a.skippedSeen++
+			continue
+		}
+
+		// Filter out URLs already seen on previous pages; if all links were already seen for a pan card, skip it
+		filteredLinks := item.Links
+		if len(a.seenURLs) > 0 && len(item.Links) > 0 {
+			unseenLinks := make([]ResourceLink, 0, len(item.Links))
+			for _, lk := range item.Links {
+				norm := strings.ToLower(strings.TrimRight(strings.TrimSpace(lk.URL), "/"))
+				if _, seen := a.seenURLs[norm]; !seen {
+					unseenLinks = append(unseenLinks, lk)
+				}
+			}
+			if kind == "pan" && len(unseenLinks) == 0 {
+				a.skippedSeen++
+				continue
+			}
+			filteredLinks = unseenLinks
+		}
+
+		a.rawCnt++
 		card, exists := a.cards[groupKey]
 		if !exists {
 			card = &FoldedCard{
-				ID:             stableCardID(groupKey),
+				ID:             cardID,
 				GroupKey:       groupKey,
 				Title:          title,
 				Snippet:        truncateRunes(strings.TrimSpace(item.Snippet), 260),
@@ -226,7 +315,6 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 			a.chanSet[groupKey] = make(map[string]struct{})
 			a.srcSet[groupKey] = make(map[string]struct{})
 		} else {
-			// Keep richer title/snippet and newer timestamp
 			if len([]rune(card.Snippet)) < len([]rune(item.Snippet)) && len([]rune(card.Snippet)) < 60 {
 				card.Snippet = truncateRunes(strings.TrimSpace(item.Snippet), 260)
 			}
@@ -269,14 +357,13 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 				card.Tags = append(card.Tags, tag)
 			}
 		}
-		for _, lk := range item.Links {
+		for _, lk := range filteredLinks {
 			u := strings.TrimSpace(lk.URL)
 			if u == "" {
 				continue
 			}
 			normURL := strings.ToLower(strings.TrimRight(u, "/"))
 			if _, ok := a.linkSet[groupKey][normURL]; ok {
-				// Upgrade password if newly discovered
 				if lk.Password != "" {
 					for i := range card.Links {
 						if strings.ToLower(strings.TrimRight(card.Links[i].URL, "/")) == normURL && card.Links[i].Password == "" {
@@ -303,24 +390,43 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 	for k := range dirtyKeys {
 		out = append(out, *a.cards[k])
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Score != out[j].Score {
-			return out[i].Score > out[j].Score
-		}
-		return out[i].Datetime.After(out[j].Datetime)
-	})
+	sortCards(out, a.sortBy)
 	return out
 }
 
-// Stats returns (totalRawAccepted, totalFoldedCards).
-func (a *FoldingAggregator) Stats() (int, int) {
+func sortCards(cards []FoldedCard, sortBy string) {
+	sort.Slice(cards, func(i, j int) bool {
+		switch sortBy {
+		case "newest":
+			if !cards[i].Datetime.Equal(cards[j].Datetime) {
+				return cards[i].Datetime.After(cards[j].Datetime)
+			}
+			return cards[i].Score > cards[j].Score
+		case "sources":
+			if cards[i].SourceCount != cards[j].SourceCount {
+				return cards[i].SourceCount > cards[j].SourceCount
+			}
+			if len(cards[i].Links) != len(cards[j].Links) {
+				return len(cards[i].Links) > len(cards[j].Links)
+			}
+			return cards[i].Score > cards[j].Score
+		default:
+			if cards[i].Score != cards[j].Score {
+				return cards[i].Score > cards[j].Score
+			}
+			return cards[i].Datetime.After(cards[j].Datetime)
+		}
+	})
+}
+
+// Stats returns (totalRawAccepted, totalFoldedCards, skippedSeenCount).
+func (a *FoldingAggregator) Stats() (int, int, int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.rawCnt, len(a.cards)
+	return a.rawCnt, len(a.cards), a.skippedSeen
 }
 
 func computeCardScore(c *FoldedCard, kw string, terms []string) float64 {
-	// Reward keyword relevance strongly so exact hits always float to the top
 	score := float64(c.SourceCount)*12.0 + float64(len(c.Links))*4.0 + float64(len(c.CloudTypes))*3.0
 	if kw != "" {
 		titleLower := strings.ToLower(c.Title)

@@ -146,3 +146,57 @@ func TestParseTGChannelHTML(t *testing.T) {
 		t.Fatalf("expected 1 image and 2 tags, got imgs=%v tags=%v", it.Images, it.Tags)
 	}
 }
+
+func TestStrictMatchAndSeenExclusion(t *testing.T) {
+	// Page 1: strict match drops off-topic fallback posts
+	agg1 := NewFoldingAggregatorWithOptions(NewFilterConfig(AdultOff, nil, nil), AggregatorOptions{
+		Keyword:     "流浪地球",
+		StrictMatch: true,
+		SortBy:      "relevance",
+	})
+	p1 := agg1.Ingest([]RawItem{
+		{Title: "流浪地球2 4K原盘", Channel: "Quark_Movies", Kind: "pan", Links: []ResourceLink{{Type: "quark", URL: "https://pan.quark.cn/s/wde2"}}},
+		{Title: "黑盒子 2025 全集", Snippet: "完全无关的默认贴", Channel: "Quark_Movies", Kind: "pan", Links: []ResourceLink{{Type: "quark", URL: "https://pan.quark.cn/s/other"}}},
+	})
+	if len(p1) != 1 || !strings.Contains(p1[0].Title, "流浪地球") {
+		t.Fatalf("strict match must keep only matching items, got %+v", p1)
+	}
+
+	// Page 2: passing seen_ids and seen_urls must guarantee zero duplicates
+	agg2 := NewFoldingAggregatorWithOptions(NewFilterConfig(AdultOff, nil, nil), AggregatorOptions{
+		Keyword:     "流浪地球",
+		StrictMatch: true,
+		SeenIDs:     []string{p1[0].ID},
+		SeenURLs:    []string{"https://pan.quark.cn/s/wde2"},
+	})
+	p2 := agg2.Ingest([]RawItem{
+		{Title: "流浪地球2 4K原盘", Channel: "Quark_Movies", Kind: "pan", Links: []ResourceLink{{Type: "quark", URL: "https://pan.quark.cn/s/wde2"}}},
+		{Title: "流浪地球1 2019 蓝光典藏", Channel: "Aliyun_4K_Movies", Kind: "pan", Links: []ResourceLink{{Type: "aliyun", URL: "https://www.alipan.com/s/wde1"}}},
+	})
+	if len(p2) != 1 || !strings.Contains(p2[0].Title, "流浪地球1") {
+		t.Fatalf("expected only unseen page-2 card, got %+v", p2)
+	}
+	_, _, skipped := agg2.Stats()
+	if skipped != 1 {
+		t.Fatalf("expected skippedSeen=1, got %d", skipped)
+	}
+}
+
+func TestParseTGChannelHTMLWithCursor(t *testing.T) {
+	sample := `
+	<div class="tgme_widget_message_wrap">
+	  <div class="tgme_widget_message" data-post="Quark_Movies/5002">
+	    <div class="tgme_widget_message_text">流浪地球2 https://pan.quark.cn/s/aaa</div>
+	  </div>
+	  <div class="tgme_widget_message" data-post="Quark_Movies/4980">
+	    <div class="tgme_widget_message_text">流浪地球1 https://pan.quark.cn/s/bbb</div>
+	  </div>
+	</div>`
+	items, oldest, err := ParseTGChannelHTMLWithCursor(strings.NewReader(sample), "Quark_Movies", false, ModePan, 10)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(items) != 2 || oldest != "4980" {
+		t.Fatalf("expected 2 items and oldest cursor 4980, got len=%d oldest=%q", len(items), oldest)
+	}
+}

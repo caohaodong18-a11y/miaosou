@@ -1,0 +1,1157 @@
+{
+  "schema_version": 1,
+  "channels": [
+    {
+      "username": "dbzhjs",
+      "title": "豆瓣知乎简书微信公众号 💐",
+      "category": "books",
+      "is_adult": false,
+      "tier": 1,
+      "description": "阅读，爱上书。 豆瓣 知乎 简书 左岸读书 腾讯大家 百度知道 我的小书屋 壹心理 十点读书 界面 三联生活周刊 南都周刊 连岳 韩寒一个 腾讯今日话题 新世相"
+    },
+    {
+      "username": "tongtiange",
+      "title": "通天阁_不止于学习",
+      "category": "books",
+      "is_adult": false,
+      "tier": 1,
+      "description": "闷骚发育，温润尔雅"
+    },
+    {
+      "username": "dakaxiu_movie",
+      "title": "热门影视片库",
+      "category": "books",
+      "is_adult": false,
+      "tier": 2,
+      "description": "🎬 持续更新热门电影、经典影片和优质影视内容，整理片名、演员、类型、年份及剧情资料，帮你快速发现值得观看的作品。 📌 内容仅供影视交流与推荐，版权归相关权利人所"
+    },
+    {
+      "username": "pdf_001",
+      "title": "PDF资料",
+      "category": "books",
+      "is_adult": false,
+      "tier": 2,
+      "description": "读秀/超星/全国图书馆咨询联盟/百度文库 全网资料咨询、搜索 现可提供2019年1月前，中国大陆出版图书的扫描PDF电子书。 http://www.ucdrs."
+    },
+    {
+      "username": "vwyxrd",
+      "title": "追尾游戏热点",
+      "category": "games",
+      "is_adult": false,
+      "tier": 1,
+      "description": "能聊与玩游戏真是太好了！ 发一发喜欢得消息，游戏为主，其余分享！ 也要有时间发空，远望宇宙。 发与分享喜欢，知与游玩游戏。 聊与分享折扣，追尾游戏热点。 + 群"
+    },
+    {
+      "username": "ns_roms",
+      "title": "Nintendo Switch Roms | NS Roms",
+      "category": "games",
+      "is_adult": false,
+      "tier": 2,
+      "description": "🕹 Puedes colaborar al proyecto aquí: https://buymeacoffee.com/bardock Colaboraci"
+    },
+    {
+      "username": "thinkpositivewords",
+      "title": "Think Positive Words",
+      "category": "games",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Daily Positive, Inspirational & Motivational quotes! 🌟 The best channel to lift "
+    },
+    {
+      "username": "Aliyun_4K_Movies",
+      "title": "阿里、夸克、百度网盘4K影视资源",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "欢迎你来到4K影视频道，频道管理都是影视爱好者，主要分享以4K画质为主的电影、电视剧、纪录片、动画等影视资源。当然也有其他画质资源：如1080P、720P的稀缺"
+    },
+    {
+      "username": "AnimatedEmojis",
+      "title": "Animated Emojis",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "List of all Telegram Animated Emojis. Subscribe to get updated about new animati"
+    },
+    {
+      "username": "AR72014",
+      "title": "@AR72014",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Tech Content Creator"
+    },
+    {
+      "username": "arktochannel",
+      "title": "ARK官方频道",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "官方网站： https://ark.to 客户服务BOT： https://t.me/ark800bot"
+    },
+    {
+      "username": "atreehole",
+      "title": "树洞",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "backpackerscomtw",
+      "title": "背包客棧",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "最大的中文旅遊社群，討論範圍涵蓋全世界。希望能協助每個人完成屬於自己的旅行。"
+    },
+    {
+      "username": "bbc_chinese_news",
+      "title": "BBC news",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "BBC非官方新闻发布频道"
+    },
+    {
+      "username": "bdwpzhpd",
+      "title": "百度网盘综合频道",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "为了更高质量的分享 度盘用户建议挂载后观看"
+    },
+    {
+      "username": "binance_announcements",
+      "title": "Binance Announcements",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Binance Official English Group @binanceexchange Binance Official Chinese Group @"
+    },
+    {
+      "username": "bwenews",
+      "title": "方程式新闻 EquationNews",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Real-time crypto intelligence, engineered for speed. Built for traders. 🔗 https:"
+    },
+    {
+      "username": "bybit_announcement_ZH",
+      "title": "Bybit 华语公告群",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "👉 Bybit 华语交流群： https://t.me/BybitZH ❗️ 声明：根据相关监管要求，本群信息仅供非香港居民身份的华语用户参考。Bybit 华语"
+    },
+    {
+      "username": "caozsay",
+      "title": "caoz的梦呓",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "caoz的梦呓 电报频道"
+    },
+    {
+      "username": "Cloudflare_CN",
+      "title": "Cloudflare 在中国频道",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Cloudflare 在中国群组的消息发布频道 发布：有关Cloudflare的周边消息，站长、开发者相关资源/资讯，互联网周边大小事件，宿云面板等相关信息 交"
+    },
+    {
+      "username": "cnsmydream",
+      "title": "来一点医学科学前沿 🤯 🤯 🥹 🥹",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "摸鱼时看看顶刊上的生物医学大佬们又干了啥。 讯息频道 @sci_feed 欢迎大家投稿 @sciReviewer_bot"
+    },
+    {
+      "username": "CyanCh",
+      "title": "CyanChannel Archive",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "由于频道主逐渐无法集中精力，无法在该频道中继续发布专业、准确和流畅的内容，该频道即刻停止运营。频道依旧可见，以便索引。感谢大家支持！ 频道主的个人频道请见 @o"
+    },
+    {
+      "username": "hiddify",
+      "title": "Hiddify",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Hiddify, Internet Freedom Solution Supporting: 🎯 xHTTP 🎯 HTTPUpgrade 🎯 Shadowsoc"
+    },
+    {
+      "username": "hkfloods",
+      "title": "高潮大會",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "當潮水升至海圖基準面以上2.8米，頻道會推送各區潮汐資料。 🟡 3.0 🔴 3.5 🟣 4.0 ⚫️ 5.0 mCD 資料來源： - 香港天文台（鰂魚涌、石壁、"
+    },
+    {
+      "username": "hktemperature",
+      "title": "降溫大會",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "當香港出現酷熱或寒冷天氣，此頻道會發出提示，列出十分鐘各區氣溫、當日之最高或最低氣溫、24小時溫差，以及酷熱或風寒指數。 備註： 1. 資料來源：香港天文台 2"
+    },
+    {
+      "username": "huochesiji",
+      "title": "二进制/sudo",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "im_RORIRI",
+      "title": "螺莉莉的黑板报",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "ipnpodcast",
+      "title": "IPN 播客网络",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "https://ipn.li 不反智，不接地气，湿货多"
+    },
+    {
+      "username": "jia17888",
+      "title": "張嘉軒分析師",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "jike_collection",
+      "title": "即刻精选",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "把即刻上最值得看的内容，搬到这里 ✨ X：x.com/jike_collection Created by @i5tar 🚫 不接广告"
+    },
+    {
+      "username": "justAboringchannel",
+      "title": "无意识电波配送[确信]",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "@RuaYiii 的个人频道，随机发布一些无主题界定的内容，绝赞失语中 *转发随意* 友链信息： https://t.me/justAboringchannel"
+    },
+    {
+      "username": "KeralaGramChannel",
+      "title": "KeralaGram [Official] ®",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "@KeralaGram Official Channel : TeleGram News, Tips, Tricks, Tutorials, etc.. And"
+    },
+    {
+      "username": "lightFantasy",
+      "title": "浅影随想",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "如果，破碎是玻璃的必然结局，那么一块灵魂要多坚强才不会受伤？ 一个计科研究生的日常杂想随记。 一些日常的碎碎念、一些心情记录以及杂想。 一些音乐和资源推荐。 闲"
+    },
+    {
+      "username": "linkpush",
+      "title": "電報新群推送 Telegram Group Links",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "本頻道是新群推送頻道一般只收錄剛剛建立的群組或者人數少於150的群組，主頻道在 @FOCUSTELEGRAMGROUPLINK 推送規則請看鏈接 https:/"
+    },
+    {
+      "username": "lotteryindex",
+      "title": "Telegram 抽奖",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "@tgLotteryBot 的抽奖导航频道。 讨论群组 @LotteryChat 使用方式: https://lottery.docs.wmlabs.net/z"
+    },
+    {
+      "username": "Lsp115",
+      "title": "115网盘资源分享频道",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "https://t.me/tpbox_bot/tp_115"
+    },
+    {
+      "username": "M_Team",
+      "title": "M-Team",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "疑難雜症請看 https://wiki.m-team.cc/"
+    },
+    {
+      "username": "miaowu",
+      "title": "每日无数猫",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "投稿请发至投稿机器人 @miaowu_submission_bot 有问题请戳管理 @pikameow @HCT_Nekobot 让我们打造一个全是猫的世界！ฅ"
+    },
+    {
+      "username": "mindiworldnews",
+      "title": "敏迪選讀",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "手機裡的國際新聞台"
+    },
+    {
+      "username": "natgeomedia",
+      "title": "國家地理雜誌 中文版",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Hi 探險家，和國家地理一起探索世界吧！ 國家地理雜誌官網 https://bit.ly/2Usj7oJ Facebook https://www.facebo"
+    },
+    {
+      "username": "netflix_bus",
+      "title": "Telegram合租频道【Netflix,Disney,HBO,Prim",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "奈飞小铺官网： https://ihezu.fun 万人售后群： https://t.me/joinchat/V2Qxg-u4XncM3F9m 合作联系： @b"
+    },
+    {
+      "username": "NetflixFirst",
+      "title": "Netflix 影片介绍",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "newworldviafu",
+      "title": "傅Sir的船新世界 🏄🏻‍♂️ 🏄🏻‍♂️",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "大嘎好！这里是自由、有趣的船新世界！ 我是德先生、赛先生的好友 傅先生 😉 我社将在这里发布具有以下特征的信息： - 容易被墙内主流群体和墙外舆论场所忽略的； "
+    },
+    {
+      "username": "NianticOfficial",
+      "title": "Ingress",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Official Ingress Telegram channel"
+    },
+    {
+      "username": "OnePieceXxX",
+      "title": "🏴‍☠️ 草帽海賊大聲說 🏴‍☠️ https://t.me/OnePi",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "分享連結 🏴‍☠️ 草帽海賊大聲說 🏴‍☠️ 頻道連結 海賊萬年密 https://t.me/OnePieceXxX 🏴‍☠️ 草帽海賊團 🏴‍☠️ 連結 ht"
+    },
+    {
+      "username": "papercliphub",
+      "title": "基本操作非官方频道",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "回形针视频归档频道 @PaperClipCN 回形针文稿归档网站 paperclip.wiki"
+    },
+    {
+      "username": "pkm_channel",
+      "title": "PKM - 个人知识管理频道",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "社群: https://t.me/pkm_group 联系: @mzwlevi"
+    },
+    {
+      "username": "plusfgc",
+      "title": "Plus 中文討論區",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "purewriter",
+      "title": "Pure Writer Releases",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "qiushuiyibing",
+      "title": "秋水逸冰",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "这里是秋水逸冰的个人频道，欢迎你的加入。 我会不定期在此发布一些本人的作品。 欢迎加入交流群： @qiushui2018"
+    },
+    {
+      "username": "QuanXJS",
+      "title": "Quantumult X JS 收集分享",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "自用JS收集…"
+    },
+    {
+      "username": "Quark_Movies",
+      "title": "夸克云盘影视资源频道",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "此频道未开放投稿。因为开放投稿，不是盗发他人资源，就是夹杂广告，懒得管理，故不开放投稿。。。"
+    },
+    {
+      "username": "renjianzhinan_channel",
+      "title": "人间指南",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "scalesystem",
+      "title": "Scale system",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "构建可伸缩的大规模系统"
+    },
+    {
+      "username": "solidot",
+      "title": "Solidot",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "solidot.org 非官方 RSS 推送频道。如有侵权，立即删除。 → Buy Ads: https://telega.io/c/solidot"
+    },
+    {
+      "username": "ssoneio",
+      "title": "SSONE内卷报告",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "stockintelligence",
+      "title": "智能講股",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "📣 SI 智能講股24小時實時期貨市場走勢提示，並每日發放有用的港股整合資訊！SI 助你洞悉股市，賺取更高回報！ 📣 智能講股: @StockIntellige"
+    },
+    {
+      "username": "telegram",
+      "title": "Telegram News",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "The official Telegram on Telegram. Much recursion. Very Telegram. Wow."
+    },
+    {
+      "username": "TelegramBR",
+      "title": "Telegram Brasil",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Canal oficial do Telegram, no Telegram, sobre o Telegram (Wow) com detalhes das "
+    },
+    {
+      "username": "telegramtipsES",
+      "title": "Tips de Telegram",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Telegram es sinónimo de libertad y privacidad y tiene muchas funciones fáciles d"
+    },
+    {
+      "username": "telegramtipstr",
+      "title": "Telegram İpuçları",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Telegram; özgürlük ve gizlilik anlamına gelir ve kullanımı kolay birçok özelliğe"
+    },
+    {
+      "username": "tg_InternetSecurity",
+      "title": "信息安全技术频道 🔎",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "tginfoen",
+      "title": "Telegram Info English",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "This is the English mirror of @tginfo . Ask Questions & Discuss: @tginfochaten B"
+    },
+    {
+      "username": "tgsearchers7",
+      "title": "资源宇宙7",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "@webhtv"
+    },
+    {
+      "username": "thehire",
+      "title": "The Hire",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Job Board on Telegram. Submit jobs: https://goo.gl/forms/YylidnpzpvxdHaOa2 Part "
+    },
+    {
+      "username": "tsbblog",
+      "title": "T 备忘录",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "🐒 影子的私人频道，分享个人觉得有价值的新闻/资讯，更新频率不固定。 👍 频道内信息全天候静音推送、不 pin信息（除非手滑）、开放所有谈论。 🙊 为保护大家隐"
+    },
+    {
+      "username": "uselessideas",
+      "title": "Useless Ideas",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "你的清晨灵感库。 * 灵感买家俱乐部的一个项目。 https://ling.school"
+    },
+    {
+      "username": "wuciyuan",
+      "title": "《無次元》博客",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "http://wcy.wtf , Lawrence Li 主理。"
+    },
+    {
+      "username": "xhsyp",
+      "title": "小红书一瞥",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "按：版权归原作者所有，多于 50 赞的内容会提供“原文”链接。"
+    },
+    {
+      "username": "yehpopsci",
+      "title": "老葉的科普天地",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "yeqingjie_gjg666",
+      "title": "爷青回动画分享频道",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "小时候的回忆，永远会存留在脑海里的一小片土地，而我想做的，就是带大家去寻找这块儿熟悉又陌生的福邸 🌟 爷青回动画分享频道： https://t.me/yeqin"
+    },
+    {
+      "username": "zhujiwiki_info",
+      "title": "主机百科资讯分享",
+      "category": "media",
+      "is_adult": false,
+      "tier": 1,
+      "description": "主机百科的主机类信息分享频道。 主机百科： https://zhujiwiki.com 投稿/广告等请私聊： https://t.me/t66y_net"
+    },
+    {
+      "username": "adguarden",
+      "title": "AdGuard",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Everything about online privacy and ad blocking — news, memes etc. Chat — https:"
+    },
+    {
+      "username": "AnimatedStickers",
+      "title": "Animated Stickers",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Submit Stickers: @AnimatedStickers_bot . Buy ads: @fLyerobot We don't own any of"
+    },
+    {
+      "username": "dianying4K",
+      "title": "4K影视屋(分屋）-蓝光无损电影",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "广告建议 @pinuo_bot"
+    },
+    {
+      "username": "elecV2",
+      "title": "elecV2",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "我随便写写，你将就用用。 me code, no use."
+    },
+    {
+      "username": "EqualLeaks",
+      "title": "Equal Leaks",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "This channel deals with mobile leaks, rumours, news, Technology, A.I., Gaming. H"
+    },
+    {
+      "username": "IMG2D",
+      "title": "IMG2D",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "• I'm @Max_Dva4 if you want to support me: 🌚 https://telegra.ph/2D-IMG-06-20 🌝 ❤"
+    },
+    {
+      "username": "iNewsCN",
+      "title": "iNews X",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Internet News X - 发布点感觉兴趣的互联网新闻"
+    },
+    {
+      "username": "meesayamurukku2tamil",
+      "title": "Meesaya Murukku 2 Tamil Download",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Meesaya Murukku 2 Tamil Download"
+    },
+    {
+      "username": "MovieAnywhere",
+      "title": "电影爱好者",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "影迷交流： https://t.me/Moviemarket_group 音乐库 https://t.me/MusicSharePlatform 网络资源共享 "
+    },
+    {
+      "username": "nanasekurumi",
+      "title": "Menhera-Channel",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Channel for the distribution of media about Menhera-chan! The fictional characte"
+    },
+    {
+      "username": "peekfun",
+      "title": "拾趣",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "分享一点有趣的事情、有用的东西"
+    },
+    {
+      "username": "PVSZforQuanX",
+      "title": "PVSZ for QuanX",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "参与讨论请到 https://t.me/Orz_mini"
+    },
+    {
+      "username": "qunyouwen",
+      "title": "树洞 🌳 群友问 ❓ 有点意思 🗳",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "⏰ 投稿机器人： @qywtgbot 各种问题、各种喜闻乐见，洞友都可以在这里问、在这里聊。期待更多洞友加入。 禁止违法内容，一经发现，拉黑并拒收投稿。 搜索："
+    },
+    {
+      "username": "TelePlus_Channel",
+      "title": "TelePlus",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": ""
+    },
+    {
+      "username": "the_Wikipedian",
+      "title": "《維基人》官方推播頻道",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "《維基人》是由中文維基人自主編撰出版的刊物。歡迎任何感興趣於中文維基百科政策的維基人訂閱《維基人》，本刊亦隨時歡迎您的投稿。 《維基人》主頁面： https:/"
+    },
+    {
+      "username": "thespeechless",
+      "title": "Speechlessness",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Just sharing beautiful quotes"
+    },
+    {
+      "username": "TooruChan_Memes",
+      "title": "托尔酱的梗图与FW",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "本频道属于 Tooruchan's 系列频道 内容几乎全为转载，不定期更新"
+    },
+    {
+      "username": "twitter_translate",
+      "title": "推特翻译",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": "近来有很多朋友来问询转发相关事宜，这边再次统一回复：都可以转发。 如果跨平台转发不方便注明来源的，不注明来源也可以。如果需要做修改的，做修改也可以。 感谢所有转"
+    },
+    {
+      "username": "UntitledGroup",
+      "title": "【中转站】柯基犬的日常 - 吹水群",
+      "category": "media",
+      "is_adult": false,
+      "tier": 2,
+      "description": ""
+    },
+    {
+      "username": "abcthoughts",
+      "title": "今天abc看了啥 🤔",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "现在我也不知道这频道发了啥了，各位慢慢吃瓜，将就着看 联系我请去 @abc1763613206 友链儿 @cyberElaina @rvalue_daily @"
+    },
+    {
+      "username": "aboutrss",
+      "title": "ALL About RSS",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "关于 #RSS 技术的 #应用 #周边 #介绍 #方法 #教程 #指南 #讨论 #观点 #技巧 RSS = Really Simple Syndication "
+    },
+    {
+      "username": "adclose",
+      "title": "AdClose Official",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "发布模块更新 AdClose 是一个基于Xposed框架的Android广告屏蔽工具，致力于提供一个无广告的应用浏览体验，旨在优化用户体验并减少干扰。请在LSP"
+    },
+    {
+      "username": "AppPie",
+      "title": "AppPie",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "🌐 网站 apppie.com 欢迎来到 AppPie！我们热衷于探索 Apple 世界的最新变化，并为你筛选出能真正提升体验的高品质应用。 💬 关联群组: @"
+    },
+    {
+      "username": "archlinuxcn_updates",
+      "title": "Arch Linux Updates",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Arch Linux 官方和中文社区仓库软件包更新 中文新闻和相关消息 @archlinuxcn"
+    },
+    {
+      "username": "awesome_collection",
+      "title": "Awesome Collection",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "程序、设计、工具资源收集 - Collections of materials to review with or just some cool website"
+    },
+    {
+      "username": "awesomeopensource",
+      "title": "每日 AWESOME 观察",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "💥 每日更新分享最炫酷的开源项目 如果你觉得这里内容很棒，能否将这个频道分享给你的其他朋友，非常感谢 反馈 @EEYHN 投稿 @awesomeopensour"
+    },
+    {
+      "username": "bettergoods",
+      "title": "自言自语",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "自己的日常分享，有新闻，有音乐，有app，有好物，也炒股，关注时事财经，有思考，有感悟，有吐槽，很个人很随意。"
+    },
+    {
+      "username": "ButNothingHappened",
+      "title": "Never|mind",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Never 的小窝 https://never.pet Blog： https://blog.never.pet 联动 Mastodon： https://ma"
+    },
+    {
+      "username": "dailyrss",
+      "title": "悦读「优质少量RSS聚合」",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "文章、图片、视频、音乐、播客RSS订阅聚合频道 部分支持「 🎉 Tg即时预览/内嵌播放」 订阅内容主要类型为IT、科技类文章、减压向图片音频等 💬 子频道： 物"
+    },
+    {
+      "username": "dejob_global",
+      "title": "DeJob Global—Web3 Jobs 📮",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "DeJob｜Web3 & AI Professional Services 66K+ Users · 2,000+ Web3 Companies 🌐 dejob"
+    },
+    {
+      "username": "dejob_official",
+      "title": "DeJob—Web3招聘求职频道 📮",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "DeJob｜Web3 & AI 专业服务平台 66K+用户 · 2,000+ Web3企业 🌐 dejob.ai 📢 中文 @DeJob_official @D"
+    },
+    {
+      "username": "desktopThemes",
+      "title": "Telegram Desktop Themes",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "android Themes @themeChannel ________ submit themes @S4Support How to create: t."
+    },
+    {
+      "username": "gamer_tw_gnn",
+      "title": "巴哈姆特GNN 🎮",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "巴哈姆特遊戲新聞資訊 #遊戲 #新聞 #台灣 #電玩 #巴哈姆特 #game #Taiwan"
+    },
+    {
+      "username": "HellCellZC123",
+      "title": "Hell Cell 功能教学",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "YouTube视频教学频道 商务联系 @Tartarus2014 通过视频演示，讲解一些实用软件有用有趣的功能。 博主YouTube： http://bit.l"
+    },
+    {
+      "username": "hilinuxcn",
+      "title": "MrKevin博客 | 资讯 分享 测评",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "第三方独立测评网站（ mrkevin.net ），给你提供专业详细的服务器测评报告，推送主机圈最新优惠信息，分享互联网有趣内容 频道投稿： @mr_kevinh"
+    },
+    {
+      "username": "kotatogram",
+      "title": "Kotatogram",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Experimental fork of Telegram Desktop by @EricKotato . GitHub: https://github.co"
+    },
+    {
+      "username": "lihai",
+      "title": "LIHAI买买买&收藏夹",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "信息来源：论坛、线报、频道 lihai分享群： @lihaiba"
+    },
+    {
+      "username": "lpttech",
+      "title": "AI中文社区",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "AI一年，人间十年 ✏️ 投稿 @FreonLiquid 🏂 频道 https://t.me/LptTech 📻 Discord https://discord"
+    },
+    {
+      "username": "mactalk",
+      "title": "时间的切片",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "mokeyjay_channel",
+      "title": "moke 的 日常分享、吐槽和动态",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "超能小紫（ mok.moe ） @mokeyjay 的日常分享、吐槽和动态。以IT科技和日常见闻为主，欢迎关注 😝 本频道钦定扯蛋闲聊吐槽群： https://"
+    },
+    {
+      "username": "NewlearnerChannel",
+      "title": "Newlearnerの自留地",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "🆕 不定期推送 IT 相关资讯，欢迎关注！ 👥 博客群&投稿群&交流群: @NewlearnerGroup 📩 投稿请私信 @newlearner_pm_bot"
+    },
+    {
+      "username": "projectXtls",
+      "title": "Project X Channel",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Donation: https://github.com/XTLS/Xray-core/issues/3668 GitHub: https://github.c"
+    },
+    {
+      "username": "pythontrendingweekly",
+      "title": "Python + AI 分享频道",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "QuanXNews",
+      "title": "Quantumult X News",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "此频道用于发布 Quantumult、Quantumult X 相关资讯 下载: https://apps.apple.com/app/id1443988620"
+    },
+    {
+      "username": "remotejobs",
+      "title": "Remote Jobs 👨‍💻",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Hand-picked remote jobs, daily roundups and practical career tips. Find your nex"
+    },
+    {
+      "username": "rollerrolling",
+      "title": "Roller | Agent Swarms 中文社区",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "有趣的 AI 科技日记 💬 群组: t.me/+XThkfMjY1bRiYTVh 🪄 由@bnl5110和@endingwalker一同撰写 #DeepSeek"
+    },
+    {
+      "username": "stashfeed",
+      "title": "Stash Channel",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Stash 信息官方发布渠道。 Stash 是 Clash 规则在 iOS 平台的最佳选择。 Stash macOS 下载 https://stash.ws S"
+    },
+    {
+      "username": "subconverter",
+      "title": "SubConverter 更新频道",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "在各种订阅格式之间进行转换的实用程序。 仓库地址： https://github.com/tindy2013/subconverter"
+    },
+    {
+      "username": "TechGuide",
+      "title": "Tech Guide",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "https://lootoffer.in Android, iOS, Windows, Computer related Tips, Tricks, Guide"
+    },
+    {
+      "username": "Teslacn",
+      "title": "Tesla News 🅥",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "✿Tesla China News Channel ✿频道由Tesla 车主 粉丝 员工 群体组成 ✿主要发布Tesla 新能源 马斯克 元宇宙 虚拟币 科技 "
+    },
+    {
+      "username": "tgstable",
+      "title": "Telegram Stable Releases",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Every (official) stable release, of every (official) Telegram client app, in eve"
+    },
+    {
+      "username": "theblockbeats",
+      "title": "BlockBeats",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "BlockBeats-专业的区块链研究机构与资讯平台。 交流群： https://t.me/BlockBeats_App"
+    },
+    {
+      "username": "update4weekly",
+      "title": "Android Weekly Update ⚡️",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "一份 Android 行业动态分析专栏计划 / 周报。 个人 Channel。 📮 反馈邮箱：safari1@studiomockup.ink 🐦 Twitte"
+    },
+    {
+      "username": "who_channel",
+      "title": "自留 channel",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Surge、Quan X 资源分享 https://github.com/blankmagic"
+    },
+    {
+      "username": "wublock",
+      "title": "吴说区块链 新闻与深度",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "吴说：接近真相，更可信赖 区块链新闻报道，深度内容分析 联系我们: @colinwu1989 吴说全部渠道，欢迎下载 APP 收听播客： https://www"
+    },
+    {
+      "username": "wzxylh",
+      "title": "网络技术文章分享",
+      "category": "software",
+      "is_adult": false,
+      "tier": 1,
+      "description": "提供各种详细的网络技术教程，包括软件，文章，pdf。聊天群： https://t.me/xytool"
+    },
+    {
+      "username": "ai_news_cn",
+      "title": "ChatGPT / AI新闻聚合",
+      "category": "software",
+      "is_adult": false,
+      "tier": 2,
+      "description": "https://t.me/AI_News_CN 📈 主流AI服务状态页通知 | 🆕 汇集全网ChatGPT/AI新闻 #AI #ChatGPT 🔙 备用群 ht"
+    },
+    {
+      "username": "gebaopiCloud",
+      "title": "前女友们用过的机场—始于机场，不止机场",
+      "category": "software",
+      "is_adult": false,
+      "tier": 2,
+      "description": "投稿： exairport2022@gmail.com 机场主投稿请按如下格式 机场名： 机场官网： 机场频道： 机场群组： 机场套餐： 机场订阅： 机场特色："
+    },
+    {
+      "username": "macaodaily",
+      "title": "澳門日報-重要資訊頻道",
+      "category": "software",
+      "is_adult": false,
+      "tier": 2,
+      "description": "《澳門日報》官方Telegram頻道 更多即時新聞，請下載澳門日報應用程式！ 立即下載>> https://bit.ly/2ZcTetq 即時關注埋澳門日報其他"
+    },
+    {
+      "username": "rvalue_daily",
+      "title": "rvalue的生草日常",
+      "category": "software",
+      "is_adult": false,
+      "tier": 2,
+      "description": "(可能位于火星的)大 草 原(? @rvalue_official 的个人channel 你以为是草图channel, 其实是日常channel哒!( 本cha"
+    },
+    {
+      "username": "technotricksters",
+      "title": "Techno-Tricksters",
+      "category": "software",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Innovations 🚀 , AI 🤖 & Rock'n'Roll 🎸 For collaboration, ping @techno_trickster 🤝"
+    },
+    {
+      "username": "widgetchannel",
+      "title": "Widget 🏂 软件工具资源分享",
+      "category": "software",
+      "is_adult": false,
+      "tier": 2,
+      "description": "联系/广告合作 @WidgetPlusBot 近期有人冒充，以 Bot 沟通为准。 每日推送有用有趣的内容，包括但不限于：软件 工具 网站 科技新闻。"
+    },
+    {
+      "username": "yantaiinfo",
+      "title": "YanTai",
+      "category": "software",
+      "is_adult": false,
+      "tier": 2,
+      "description": "醉美烟台欢迎您！ 投稿和应聘小编请直接在群聊内呼叫管理员 群组链接 https://t.me/+GZKfE4A9Uc8xOTE1"
+    },
+    {
+      "username": "abskoop",
+      "title": "ahhhhfs｜A姐分享",
+      "category": "adult",
+      "is_adult": true,
+      "tier": 1,
+      "description": "A姐分享订阅频道 分享资源、影视、软件和福利等有趣的东西。 所有内容均发布在： https://www.ahhhhfs.com 影视资源： https://ww"
+    },
+    {
+      "username": "contest",
+      "title": "Telegram Contests",
+      "category": "adult",
+      "is_adult": true,
+      "tier": 1,
+      "description": "Here we announce Telegram coding contests in Android Java, iOS Swift, JS, C/C++."
+    },
+    {
+      "username": "JustReformation",
+      "title": "🔍 此岸情报局 🔎",
+      "category": "adult",
+      "is_adult": true,
+      "tier": 1,
+      "description": "资源情报资讯更新板！ 羊毛、好物、聊天、VIP、软件、Apple、淘宝、京东、福利、App、iOS、老司机、破解、小说、搞笑、资源、视频、中文、Google！源"
+    },
+    {
+      "username": "lychee_wood",
+      "title": "荔枝木",
+      "category": "adult",
+      "is_adult": true,
+      "tier": 1,
+      "description": "这个世界很复杂。 我们尝试去与复杂性共存，是为了更加美好的明天。 由于水平有限，难免有错误和疏漏，请读者进行批评指正。 购物链接为 Aff Link，各位的购买"
+    },
+    {
+      "username": "Pojieapp",
+      "title": "频道 🥇 福利资源 | 薅羊毛·省钱中心🅥",
+      "category": "adult",
+      "is_adult": true,
+      "tier": 1,
+      "description": "🚀 共享ID 独享ID 兑换码 @yangwangshop 🐷 频道主 好棒的羊王 @haobangdada 机场推荐 私聊羊王 @haobangdada"
+    },
+    {
+      "username": "sogie_webinar",
+      "title": "🌈 SOGIE 讲座+知识库频道 - LGBT 女权 同志 性别 多元 ",
+      "category": "adult",
+      "is_adult": true,
+      "tier": 1,
+      "description": "在线讲座 影片 文章 书籍 研究报告 调查报道 播客 在线展览 📖 影片、文字、声音 🎥 即时直播/随时回顾 🔎 LGBT LGBTQIA Queer 女权主义"
+    },
+    {
+      "username": "tgslots",
+      "title": "Telegram iOS Beta Slots",
+      "category": "adult",
+      "is_adult": true,
+      "tier": 1,
+      "description": "This channel will automatically notify you if there are any available slots on T"
+    },
+    {
+      "username": "xiangnikanj",
+      "title": "短剧更新频道|擦边短剧|ai短剧夸克百度网盘免费分享",
+      "category": "adult",
+      "is_adult": true,
+      "tier": 1,
+      "description": "ai短剧+漫剧+新老电影： https://t.me/duanju7788 SM网调任务频道： https://t.me/SMRWGS 短剧更新（包含失效链接）"
+    },
+    {
+      "username": "visualgalgame",
+      "title": "VNKC Public Channel",
+      "category": "adult",
+      "is_adult": true,
+      "tier": 2,
+      "description": "VisualNovel 研究社 (Visual Novel Kenkyu Club) 群组: https://t.me/+vIoZMjanZfYzNTc9 资源"
+    }
+  ]
+}

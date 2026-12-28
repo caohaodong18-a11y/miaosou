@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,29 +38,34 @@ var (
 	reHashtag     = regexp.MustCompile(`#([\p{L}\p{N}_]{2,24})`)
 )
 
-// ScrapeTGChannel fetches https://<tgBase>/s/<channel>?q=<keyword> and parses public posts.
+// ScrapeTGChannel fetches https://<tgBase>/s/<channel>?q=<keyword>[&before=<beforeMsgID>]
+// and returns parsed items along with the oldest numeric message ID for deep history pagination.
 func ScrapeTGChannel(
 	ctx context.Context,
 	client *http.Client,
 	tgBase string,
 	channel string,
 	keyword string,
+	beforeMsgID string,
 	isAdult bool,
 	mode SearchMode,
 	maxItems int,
-) ([]RawItem, error) {
+) ([]RawItem, string, error) {
 	ch := normalizeChannelName(channel)
 	if ch == "" {
-		return nil, nil
+		return nil, "", nil
 	}
 	if maxItems <= 0 {
 		maxItems = 25
 	}
 
 	targetURL := fmt.Sprintf("%s/s/%s?q=%s", strings.TrimRight(tgBase, "/"), url.PathEscape(ch), url.QueryEscape(keyword))
+	if b := strings.TrimSpace(beforeMsgID); b != "" {
+		targetURL += "&before=" + url.QueryEscape(b)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	req.Header.Set("User-Agent", DefaultUserAgent)
 	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
@@ -67,31 +73,57 @@ func ScrapeTGChannel(
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		RecordChannelOutcome(ch, false, 0, err.Error())
+		return nil, "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("tg status %d for %s", resp.StatusCode, ch)
+		errMsg := fmt.Sprintf("HTTP %d", resp.StatusCode)
+		RecordChannelOutcome(ch, false, 0, errMsg)
+		return nil, "", fmt.Errorf("tg status %d for %s", resp.StatusCode, ch)
 	}
 
 	limited := io.LimitReader(resp.Body, 2<<20) // 2 MB cap per channel page
-	return ParseTGChannelHTML(limited, ch, isAdult, mode, maxItems)
+	items, oldestID, parseErr := ParseTGChannelHTMLWithCursor(limited, ch, isAdult, mode, maxItems)
+	if parseErr != nil {
+		RecordChannelOutcome(ch, false, 0, parseErr.Error())
+		return nil, "", parseErr
+	}
+	RecordChannelOutcome(ch, true, len(items), "")
+	return items, oldestID, nil
 }
 
 // ParseTGChannelHTML parses Telegram web preview HTML into normalized RawItems.
 func ParseTGChannelHTML(r io.Reader, channel string, isAdult bool, mode SearchMode, maxItems int) ([]RawItem, error) {
+	items, _, err := ParseTGChannelHTMLWithCursor(r, channel, isAdult, mode, maxItems)
+	return items, err
+}
+
+// ParseTGChannelHTMLWithCursor parses Telegram preview HTML and extracts the oldest message ID
+// so callers can pass it as &before=<oldestID> to paginate deeper into channel history.
+func ParseTGChannelHTMLWithCursor(r io.Reader, channel string, isAdult bool, mode SearchMode, maxItems int) ([]RawItem, string, error) {
 	doc, err := goquery.NewDocumentFromReader(r)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	var items []RawItem
+	var oldestNum int64 = -1
+
 	doc.Find(".tgme_widget_message_wrap .tgme_widget_message").EachWithBreak(func(_ int, sel *goquery.Selection) bool {
-		if maxItems > 0 && len(items) >= maxItems {
-			return false
+		dataPost, _ := sel.Attr("data-post") // e.g. "Quark_Movies/12345"
+		if slash := strings.LastIndexByte(dataPost, '/'); slash >= 0 {
+			if idNum, err := strconv.ParseInt(dataPost[slash+1:], 10, 64); err == nil && idNum > 0 {
+				if oldestNum < 0 || idNum < oldestNum {
+					oldestNum = idNum
+				}
+			}
 		}
 
-		dataPost, _ := sel.Attr("data-post") // e.g. "Quark_Movies/12345"
+		if maxItems > 0 && len(items) >= maxItems {
+			return true
+		}
+
 		postURL := ""
 		if dataPost != "" {
 			postURL = "https://t.me/" + strings.TrimPrefix(dataPost, "/")
@@ -171,7 +203,11 @@ func ParseTGChannelHTML(r io.Reader, channel string, isAdult bool, mode SearchMo
 		return true
 	})
 
-	return items, nil
+	oldestStr := ""
+	if oldestNum > 0 {
+		oldestStr = strconv.FormatInt(oldestNum, 10)
+	}
+	return items, oldestStr, nil
 }
 
 func htmlWithLineBreaks(rawHTML, fallback string) string {

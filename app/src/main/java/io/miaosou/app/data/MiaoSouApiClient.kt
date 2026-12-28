@@ -50,6 +50,56 @@ class MiaoSouApiClient {
             }
         }
 
+    suspend fun fetchEnginePresets(baseUrl: String): Result<List<ChannelSource>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val req = Request.Builder().url("${baseUrl.trimEnd('/')}/api/v2/presets").get().build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                    val raw = resp.body?.string().orEmpty()
+                    json.decodeFromString<PresetsFileResponse>(raw).channels
+                }
+            }
+        }
+
+    suspend fun fetchSourceHealth(baseUrl: String): Result<List<ChannelHealthInfo>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val req = Request.Builder().url("${baseUrl.trimEnd('/')}/api/v2/health/sources").get().build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                    val raw = resp.body?.string().orEmpty()
+                    json.decodeFromString<SourceHealthResponse>(raw).sources
+                }
+            }
+        }
+
+    suspend fun fetchRemoteSubscription(url: String): Result<List<ChannelSource>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val target = url.trim()
+                val candidates = buildList {
+                    add(target)
+                    if (target.startsWith("https://raw.githubusercontent.com/")) {
+                        add("https://ghfast.top/$target")
+                    }
+                }
+                var lastErr: Throwable? = null
+                for (u in candidates) {
+                    runCatching {
+                        val req = Request.Builder().url(u).get().build()
+                        client.newCall(req).execute().use { resp ->
+                            if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                            val raw = resp.body?.string().orEmpty()
+                            json.decodeFromString<PresetsFileResponse>(raw).channels
+                        }
+                    }.onSuccess { return@runCatching it }
+                        .onFailure { lastErr = it }
+                }
+                throw (lastErr ?: IllegalStateException("订阅拉取失败"))
+            }
+        }
+
     fun streamSearch(baseUrl: String, payload: StreamRequestPayload): Flow<StreamEvent> = callbackFlow {
         val url = "${baseUrl.trimEnd('/')}/api/v2/stream"
         val reqBody = json.encodeToString(payload).toRequestBody(jsonMediaType)

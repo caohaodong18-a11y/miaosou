@@ -3,6 +3,7 @@ package io.miaosou.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,20 +15,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,7 +53,10 @@ import io.miaosou.app.ui.theme.ZineFilterPill
 fun SourcesScreen(vm: MiaoSouViewModel, isWide: Boolean) {
     val c = MiaoTheme.colors
     val state by vm.appState.collectAsState()
+    val healthMap by vm.sourceHealth.collectAsState()
     var subTab by remember { mutableIntStateOf(0) } // 0: 常规频道, 1: 成人/小众源, 2: 黑名单与屏蔽词
+
+    LaunchedEffect(Unit) { vm.refreshSourceHealth() }
 
     var newChannelInput by remember { mutableStateOf("") }
     var newChannelTitle by remember { mutableStateOf("") }
@@ -64,7 +70,17 @@ fun SourcesScreen(vm: MiaoSouViewModel, isWide: Boolean) {
             .fillMaxSize()
             .padding(horizontal = if (isWide) 22.dp else 14.dp, vertical = 10.dp),
     ) {
-        Text("频道源 & 净化中心", color = c.inkPrimary, fontSize = 22.sp, fontWeight = FontWeight.Black)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("频道源 & 净化中心", color = c.inkPrimary, fontSize = 21.sp, fontWeight = FontWeight.Black)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ZineFilterPill("刷新订阅", selected = false, onClick = { vm.refreshRemoteSubscription() })
+                ZineFilterPill("停用死源", selected = false, onClick = { vm.cleanDeadSources() })
+            }
+        }
         Spacer(Modifier.height(8.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,6 +149,8 @@ fun SourcesScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 items(list, key = { it.username }) { ch ->
+                    val health = healthMap[ch.username.lowercase()]
+                    val isDead = health != null && !health.healthy
                     StickerCard(modifier = Modifier.fillMaxWidth(), shadowOffset = 3.dp) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -140,11 +158,30 @@ fun SourcesScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(ch.title, color = c.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isDead) c.inkMuted else c.emeraldOk),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = ch.title,
+                                        color = if (isDead) c.inkMuted else c.inkPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                val healthTag = when {
+                                    health == null -> "T${ch.tier} · ${ch.category}"
+                                    !health.healthy -> "连续失败 ${health.consecutiveFails} 次（已自动降权）"
+                                    else -> "T${ch.tier} · 成功 ${health.okCount} 次 / 命中 ${health.hitCount} 条"
+                                }
                                 Text(
-                                    text = "@${ch.username} · ${ch.description.ifBlank { ch.category }}",
+                                    text = "@${ch.username} · $healthTag",
                                     color = c.inkMuted,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 11.sp,
                                 )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {

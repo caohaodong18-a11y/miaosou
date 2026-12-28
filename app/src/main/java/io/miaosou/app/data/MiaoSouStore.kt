@@ -91,6 +91,41 @@ class MiaoSouStore(context: Context) {
         s.copy(channels = s.channels.filterNot { it.username == username })
     }
 
+    fun mergeSubscribedChannels(incoming: List<ChannelSource>): Int {
+        if (incoming.isEmpty()) return 0
+        var addedCount = 0
+        mutate { s ->
+            val existingMap = s.channels.associateBy { it.username.lowercase() }
+            val merged = s.channels.toMutableList()
+            for (ch in incoming) {
+                val key = ch.username.trim().lowercase()
+                if (key.isEmpty()) continue
+                if (!existingMap.containsKey(key)) {
+                    merged.add(ch.copy(enabled = true))
+                    addedCount++
+                }
+            }
+            s.copy(channels = merged)
+        }
+        return addedCount
+    }
+
+    fun disableDeadChannels(deadUsernames: Set<String>): Int {
+        if (deadUsernames.isEmpty()) return 0
+        val lowerDead = deadUsernames.map { it.lowercase() }.toSet()
+        var affected = 0
+        mutate { s ->
+            val next = s.channels.map { ch ->
+                if (ch.enabled && lowerDead.contains(ch.username.lowercase())) {
+                    affected++
+                    ch.copy(enabled = false)
+                } else ch
+            }
+            s.copy(channels = next)
+        }
+        return affected
+    }
+
     fun blockChannel(channel: String) {
         val clean = channel.trim().removePrefix("@")
         if (clean.isEmpty()) return

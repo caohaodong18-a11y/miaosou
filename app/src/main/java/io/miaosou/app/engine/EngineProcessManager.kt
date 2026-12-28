@@ -69,7 +69,7 @@ class EngineProcessManager(private val context: Context) {
             env["GIN_MODE"] = "release"
             env["SSL_CERT_DIR"] = "/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts"
             env["ASYNC_PLUGIN_ENABLED"] = "true"
-            env["ENABLED_PLUGINS"] = "quarksoo,quark4k,quarkres,quarktv,pansearch,hunhepan,aipan,clmao,cldi,nyaa,thepiratebay,u3c3,gying,hdmoli,libvio,dy4k,dygang,feikuai,pan365,panlian,yingso,yunso,yunsou,sousou,miosou,nsgame,xb6v,zxzj,xiaoyu,xiaokupan"
+            env["ENABLED_PLUGINS"] = "488run,5266ys,aipan,btbtlb,buerchen,cldi,clmao,clxiong,cyg,diduan,djgou,duanjuw,duoduo,dy4k,dygang,dyyj,dyyjpro,erxiaopan,feikuai,gaoqing888,gying,haitunsou,hdmoli,hjzhencai,huban,hunhepan,ikantv,jsnoteclub,jutoushe,kkv,kpkuang,labi,leso,libvio,lingjisp,lou1,meitizy,melost,miosou,muou,nsgame,nyaa,ouge,pan365,panlian,pansearch,qiwei,qqpd,quark4k,quarkres,quarksoo,quarktv,rrbt,shandian,sopanya,sousou,susu,thepiratebay,ting77,u3c3,wanou,weibo,woniu,xb6v,xdpan,xiaokupan,xiaoyu,xiaozhang,yingso,yulinshufa,yunso,yunsou,zhizhen,zlxapp,zxzj"
             val sysDns = resolveSystemDnsServers()
             if (sysDns.isNotBlank()) {
                 env["MIAOSOU_DNS"] = sysDns
