@@ -1,0 +1,732 @@
+package io.miaosou.app.ui.screens
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.miaosou.app.data.FoldedCard
+import io.miaosou.app.data.ResourceLink
+import io.miaosou.app.data.SearchMode
+import io.miaosou.app.engine.EngineStatus
+import io.miaosou.app.ui.MiaoSouViewModel
+import io.miaosou.app.ui.theme.MiaoTheme
+import io.miaosou.app.ui.theme.StickerCard
+import io.miaosou.app.ui.theme.TriStateAdultButton
+import io.miaosou.app.ui.theme.ZineFilterPill
+
+private val cloudFilterOptions = listOf(
+    "all" to "全部",
+    "quark" to "夸克",
+    "aliyun" to "阿里",
+    "baidu" to "百度",
+    "115" to "115",
+    "uc" to "UC",
+    "123" to "123盘",
+    "tianyi" to "天翼",
+    "xunlei" to "迅雷",
+    "magnet" to "磁力",
+    "github" to "GitHub",
+    "direct" to "直链",
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
+    val c = MiaoTheme.colors
+    val context = LocalContext.current
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    val appState by vm.appState.collectAsState()
+    val ui by vm.searchUi.collectAsState()
+    val engineStatus by vm.engineStatus.collectAsState()
+
+    var longPressedCard by remember { mutableStateOf<FoldedCard?>(null) }
+
+    val bookmarkedIds = remember(appState.bookmarks) { appState.bookmarks.map { it.id }.toSet() }
+
+    val visibleCards = remember(ui.cards, ui.selectedCloudFilter) {
+        if (ui.selectedCloudFilter == "all") ui.cards
+        else ui.cards.filter { card ->
+            card.cloudTypes.any { it.equals(ui.selectedCloudFilter, ignoreCase = true) }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = if (isWide) 22.dp else 14.dp, vertical = 10.dp),
+    ) {
+        // Header: MiaoSou Zine title + engine dot + Tri-state Adult Button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "喵搜 MIAOSOU",
+                    color = c.inkPrimary,
+                    fontSize = if (isWide) 24.sp else 20.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-0.5).sp,
+                )
+                val dotColor = when (engineStatus) {
+                    EngineStatus.READY, EngineStatus.REMOTE -> c.emeraldOk
+                    EngineStatus.STARTING -> c.accentPrimary
+                    else -> c.adultRose
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(c.cardElevated)
+                        .border(1.dp, c.stickerBorder.copy(alpha = 0.3f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                    Text(text = engineStatus.label, color = c.inkSecondary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            // Single-button tri-state adult toggle: default OFF, single tap MIXED, double tap ONLY
+            TriStateAdultButton(
+                mode = ui.adultMode,
+                onModeChange = { vm.setAdultMode(it) },
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Sticker Search Bar
+        StickerCard(
+            modifier = Modifier.fillMaxWidth(),
+            shadowOffset = 4.dp,
+            cornerRadius = 14.dp,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Search, contentDescription = null, tint = c.inkSecondary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    if (ui.query.isEmpty()) {
+                        Text(
+                            text = when (ui.mode) {
+                                SearchMode.PAN -> "搜电影、动漫、软件、无损音乐、网盘或磁力…"
+                                SearchMode.POSTS -> "搜 TG 公开频道完整原帖、APK 直链、教程…"
+                                SearchMode.DISCOVER -> "全网发现新公开频道与帖子（Bing/DDG/Yandex/TGStat）…"
+                            },
+                            color = c.inkMuted,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = ui.query,
+                        onValueChange = { vm.setQuery(it) },
+                        singleLine = true,
+                        textStyle = TextStyle(color = c.inkPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+                        cursorBrush = SolidColor(c.accentPrimary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                keyboard?.hide()
+                                vm.executeSearch()
+                            },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (ui.query.isNotEmpty()) {
+                    IconButton(onClick = { vm.setQuery("") }, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Rounded.Close, contentDescription = "清空", tint = c.inkMuted, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (ui.isSearching) c.adultRose else c.accentPrimary)
+                        .border(1.5.dp, c.stickerBorder, RoundedCornerShape(10.dp))
+                        .clickable {
+                            keyboard?.hide()
+                            if (ui.isSearching) vm.cancelSearch() else vm.executeSearch()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                ) {
+                    if (ui.isSearching) {
+                        Icon(Icons.Rounded.Stop, contentDescription = "停止", tint = Color.White, modifier = Modifier.size(18.dp))
+                    } else {
+                        Text(text = "开搜", color = c.onAccentPrimary, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // Three-in-One Mode Switcher
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SearchMode.entries.forEach { mode ->
+                ZineFilterPill(
+                    label = mode.label,
+                    selected = ui.mode == mode,
+                    onClick = { vm.setMode(mode) },
+                )
+            }
+        }
+
+        // Cloud Type Quick Filter Pills (shown when results exist in Pan/Posts mode)
+        if (ui.cards.isNotEmpty() && ui.mode != SearchMode.DISCOVER) {
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                cloudFilterOptions.forEach { (key, label) ->
+                    val count = if (key == "all") ui.cards.size else ui.cards.count { it.cloudTypes.any { t -> t.equals(key, true) } }
+                    if (key == "all" || count > 0) {
+                        ZineFilterPill(
+                            label = label,
+                            selected = ui.selectedCloudFilter == key,
+                            badge = count.toString(),
+                            onClick = { vm.setCloudFilter(key) },
+                        )
+                    }
+                }
+            }
+        }
+
+        // Soft SSE Streaming Progress Bar
+        AnimatedVisibility(visible = ui.isSearching || ui.doneInfo != null || ui.errorMessage != null) {
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                if (ui.isSearching) {
+                    val p = ui.progress
+                    val ratio = if (p != null && p.total > 0) (p.done.toFloat() / p.total.toFloat()).coerceIn(0.05f, 1f) else 0.15f
+                    LinearProgressIndicator(
+                        progress = { ratio },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                        color = c.accentPrimary,
+                        trackColor = c.cardElevated,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "实时聚合中 (${p?.done ?: 0}/${p?.total ?: 1}) · 已折叠 ${ui.cards.size} 张结果卡 · ${p?.stage ?: ""}",
+                        color = c.inkMuted,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (ui.errorMessage != null) {
+                    Text(
+                        text = "提示：${ui.errorMessage}",
+                        color = c.adultRose,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                } else if (ui.doneInfo != null) {
+                    val d = ui.doneInfo!!
+                    Text(
+                        text = "完成 · 原始 ${d.totalRaw} 条 → 折叠为 ${d.totalFolded} 张卡 · 命中 ${d.sourcesHit} 源 · 耗时 ${d.elapsedMs}ms（长按卡片可拉黑频道）",
+                        color = c.inkMuted,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // Main Results Grid / Empty History View
+        if (visibleCards.isEmpty() && !ui.isSearching) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(top = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (appState.searchHistory.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("最近搜索", color = c.inkSecondary, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            text = "清空",
+                            color = c.inkMuted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.clickable { vm.store.clearSearchHistory() },
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        appState.searchHistory.forEach { kw ->
+                            ZineFilterPill(label = kw, selected = false, onClick = { vm.executeSearch(kw) })
+                        }
+                    }
+                } else {
+                    StickerCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        showTape = true,
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("欢迎使用 喵搜 MiaoSou", color = c.inkPrimary, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                            Text(
+                                text = "• 100% 免登 Telegram 账号，零风控、零菠菜广告\n• 网盘资源 / TG 纯帖 / 全网发现三合一 SSE 实时流式聚合\n• 右上角「成人」按钮：默认关闭，单击混合，双击仅搜成人\n• 长按任意搜索卡片可一键拉黑垃圾频道",
+                                color = c.inkSecondary,
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(if (isWide) 2 else 1),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(visibleCards, key = { it.id }) { card ->
+                    FoldedResultStickerCard(
+                        card = card,
+                        isBookmarked = bookmarkedIds.contains(card.id),
+                        onBookmark = {
+                            val saved = vm.store.toggleBookmark(card)
+                            vm.showToast(if (saved) "已加入本地收藏夹" else "已取消收藏")
+                        },
+                        onSubscribeChannel = { ch ->
+                            vm.subscribeDiscoveredChannel(ch, isAdult = card.isAdult)
+                        },
+                        onLongClick = { longPressedCard = card },
+                        onCopy = { text, tip ->
+                            copyToClipboard(context, text)
+                            vm.showToast(tip)
+                        },
+                        onOpenUrl = { url -> openExternalUrl(context, url, vm) },
+                    )
+                }
+            }
+        }
+    }
+
+    // Long-press quick purification menu
+    val targetCard = longPressedCard
+    if (targetCard != null) {
+        AlertDialog(
+            onDismissRequest = { longPressedCard = null },
+            containerColor = c.cardBg,
+            titleContentColor = c.inkPrimary,
+            textContentColor = c.inkSecondary,
+            title = { Text("快捷操作", fontWeight = FontWeight.Black) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(targetCard.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
+                    if (targetCard.primaryChannel.isNotBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(c.adultRose.copy(alpha = 0.14f))
+                                .clickable {
+                                    vm.blockChannelAndPurge(targetCard.primaryChannel)
+                                    longPressedCard = null
+                                }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Rounded.Block, contentDescription = null, tint = c.adultRose)
+                            Text("一键拉黑频道 @${targetCard.primaryChannel}", color = c.adultRose, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(c.cardElevated)
+                            .clickable {
+                                copyToClipboard(context, targetCard.title)
+                                vm.showToast("已复制标题")
+                                longPressedCard = null
+                            }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = c.inkPrimary)
+                        Text("复制资源标题", color = c.inkPrimary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { longPressedCard = null }) {
+                    Text("关闭", color = c.accentPrimary, fontWeight = FontWeight.Bold)
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FoldedResultStickerCard(
+    card: FoldedCard,
+    isBookmarked: Boolean,
+    onBookmark: () -> Unit,
+    onSubscribeChannel: (String) -> Unit,
+    onLongClick: () -> Unit,
+    onCopy: (String, String) -> Unit,
+    onOpenUrl: (String) -> Unit,
+) {
+    val c = MiaoTheme.colors
+    var expanded by remember(card.id) { mutableStateOf(card.links.size <= 1) }
+
+    StickerCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { expanded = !expanded },
+        onLongClick = onLongClick,
+        borderColor = if (card.isAdult) c.adultRose else c.stickerBorder,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+            // Top badges row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (card.sourceCount > 1) {
+                        BadgeChip(
+                            text = "${card.sourceCount} 源折叠",
+                            bg = c.accentPrimary,
+                            fg = c.onAccentPrimary,
+                        )
+                    }
+                    if (card.isAdult) {
+                        BadgeChip(text = "18+", bg = c.adultRose, fg = Color.White)
+                    }
+                    if (card.primaryChannel.isNotBlank()) {
+                        Text(
+                            text = "@${card.primaryChannel}",
+                            color = c.inkMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBookmark, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            contentDescription = "收藏",
+                            tint = if (isBookmarked) c.accentPrimary else c.inkMuted,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        tint = c.inkMuted,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            // Title
+            Text(
+                text = card.title,
+                color = c.inkPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = if (expanded) 4 else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            // Snippet
+            if (card.snippet.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = card.snippet,
+                    color = c.inkSecondary,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    maxLines = if (expanded) 8 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            // Cloud type badges
+            if (card.cloudTypes.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    card.cloudTypes.forEach { t ->
+                        BadgeChip(
+                            text = cloudTypeDisplayName(t),
+                            bg = c.cardElevated,
+                            fg = c.inkPrimary,
+                        )
+                    }
+                }
+            }
+
+            // Discover mode: 1-tap "+ Subscribe channel"
+            if (card.discoveredChannel.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(c.accentPrimary)
+                        .border(1.2.dp, c.stickerBorder, RoundedCornerShape(8.dp))
+                        .clickable { onSubscribeChannel(card.discoveredChannel) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Rounded.AddCircleOutline, contentDescription = null, tint = c.onAccentPrimary, modifier = Modifier.size(15.dp))
+                    Text(
+                        text = "+ 收录 @${card.discoveredChannel} 为我的频道源",
+                        color = c.onAccentPrimary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Black,
+                    )
+                }
+            }
+
+            // Expanded links & actions
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    card.links.take(8).forEach { lk ->
+                        LinkActionRow(link = lk, onCopy = onCopy, onOpenUrl = onOpenUrl)
+                    }
+                    if (card.postUrl.isNotBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(c.cardElevated)
+                                .clickable { onOpenUrl(card.postUrl) }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.Send, contentDescription = null, tint = c.accentCyan, modifier = Modifier.size(15.dp))
+                                Text("直达 Telegram 原帖", color = c.inkPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = c.inkMuted, modifier = Modifier.size(15.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkActionRow(
+    link: ResourceLink,
+    onCopy: (String, String) -> Unit,
+    onOpenUrl: (String) -> Unit,
+) {
+    val c = MiaoTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+            .background(c.cardElevated)
+            .border(1.dp, c.stickerBorder.copy(alpha = 0.25f), RoundedCornerShape(9.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = cloudTypeDisplayName(link.type),
+                    color = c.accentPrimary,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Black,
+                )
+                if (link.password.isNotBlank()) {
+                    Text(
+                        text = "提取码: ${link.password}",
+                        color = c.emeraldOk,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            Text(
+                text = link.url,
+                color = c.inkSecondary,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            IconButton(
+                onClick = {
+                    val text = if (link.password.isNotBlank()) "${link.url} 提取码：${link.password}" else link.url
+                    onCopy(text, "已复制链接${if (link.password.isNotBlank()) "与提取码" else ""}")
+                },
+                modifier = Modifier.size(30.dp),
+            ) {
+                Icon(Icons.Rounded.ContentCopy, contentDescription = "复制", tint = c.inkPrimary, modifier = Modifier.size(16.dp))
+            }
+            IconButton(
+                onClick = { onOpenUrl(link.url) },
+                modifier = Modifier.size(30.dp),
+            ) {
+                Icon(Icons.Rounded.OpenInNew, contentDescription = "打开", tint = c.accentCyan, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BadgeChip(text: String, bg: Color, fg: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(bg)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    ) {
+        Text(text = text, color = fg, fontSize = 10.5.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+fun cloudTypeDisplayName(type: String): String = when (type.lowercase()) {
+    "quark" -> "夸克网盘"
+    "aliyun" -> "阿里云盘"
+    "baidu" -> "百度网盘"
+    "115" -> "115网盘"
+    "uc" -> "UC网盘"
+    "123" -> "123云盘"
+    "tianyi" -> "天翼云盘"
+    "xunlei" -> "迅雷云盘"
+    "mobile" -> "移动云盘"
+    "pikpak" -> "PikPak"
+    "magnet" -> "磁力链接"
+    "ed2k" -> "电驴"
+    "github" -> "GitHub"
+    "apk" -> "APK直链"
+    "telegram" -> "Telegram"
+    else -> "直链"
+}
+
+private fun copyToClipboard(context: Context, text: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    cm.setPrimaryClip(ClipData.newPlainText("MiaoSou", text))
+}
+
+private fun openExternalUrl(context: Context, rawUrl: String, vm: MiaoSouViewModel) {
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }.onFailure {
+        copyToClipboard(context, rawUrl)
+        vm.showToast("未找到可直接打开的应用，已为你复制链接")
+    }
+}

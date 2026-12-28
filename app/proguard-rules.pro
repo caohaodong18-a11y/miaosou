@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+-keep class io.miaosou.app.data.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**

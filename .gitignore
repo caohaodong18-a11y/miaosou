@@ -1,0 +1,22 @@
+# Android / Gradle
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Embedded Go engine binary (built automatically by CI or scripts/build_engine.sh)
+app/src/main/jniLibs/arm64-v8a/libmiaosou_engine.so
+
+# Go / Engine cache
+engine/cache/
+engine/data/
+engine/*.log
+
+# IDE / OS
+.idea/
+.DS_Store
+*.iml

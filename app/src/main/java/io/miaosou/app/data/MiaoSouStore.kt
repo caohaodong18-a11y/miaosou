@@ -1,0 +1,195 @@
+package io.miaosou.app.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+
+class MiaoSouStore(context: Context) {
+    private val stateFile = File(context.filesDir, "miaosou_state.json")
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = true
+    }
+
+    private val _state = MutableStateFlow(loadInitial())
+    val state: StateFlow<MiaoSouState> = _state.asStateFlow()
+
+    private fun loadInitial(): MiaoSouState {
+        if (!stateFile.exists()) return MiaoSouState()
+        return runCatching {
+            json.decodeFromString<MiaoSouState>(stateFile.readText())
+        }.getOrElse { MiaoSouState() }
+    }
+
+    private fun persist(newState: MiaoSouState) {
+        runCatching {
+            val tmp = File(stateFile.parentFile, "miaosou_state.tmp")
+            tmp.writeText(json.encodeToString(newState))
+            tmp.renameTo(stateFile)
+        }
+    }
+
+    fun mutate(transform: (MiaoSouState) -> MiaoSouState) {
+        _state.update { current ->
+            val next = transform(current)
+            persist(next)
+            next
+        }
+    }
+
+    fun addSearchHistory(keyword: String) {
+        val kw = keyword.trim()
+        if (kw.isEmpty()) return
+        mutate { s ->
+            val updated = (listOf(kw) + s.searchHistory.filterNot { it.equals(kw, ignoreCase = true) }).take(24)
+            s.copy(searchHistory = updated)
+        }
+    }
+
+    fun clearSearchHistory() = mutate { it.copy(searchHistory = emptyList()) }
+
+    fun addChannelSource(username: String, title: String = "", category: String = "general", isAdult: Boolean = false): Boolean {
+        val clean = username.trim().removePrefix("@")
+            .removePrefix("https://t.me/s/")
+            .removePrefix("https://t.me/")
+            .substringBefore("/")
+            .trim()
+        if (clean.isEmpty()) return false
+        var added = false
+        mutate { s ->
+            if (s.channels.any { it.username.equals(clean, ignoreCase = true) }) {
+                s
+            } else {
+                added = true
+                s.copy(
+                    channels = listOf(
+                        ChannelSource(
+                            username = clean,
+                            title = title.ifBlank { "@$clean" },
+                            category = if (isAdult) "adult" else category,
+                            isAdult = isAdult,
+                            enabled = true,
+                        ),
+                    ) + s.channels,
+                )
+            }
+        }
+        return added
+    }
+
+    fun toggleChannel(username: String) = mutate { s ->
+        s.copy(channels = s.channels.map { if (it.username == username) it.copy(enabled = !it.enabled) else it })
+    }
+
+    fun removeChannel(username: String) = mutate { s ->
+        s.copy(channels = s.channels.filterNot { it.username == username })
+    }
+
+    fun blockChannel(channel: String) {
+        val clean = channel.trim().removePrefix("@")
+        if (clean.isEmpty()) return
+        mutate { s ->
+            if (s.blockedChannels.any { it.equals(clean, ignoreCase = true) }) s
+            else s.copy(blockedChannels = listOf(clean) + s.blockedChannels)
+        }
+    }
+
+    fun unblockChannel(channel: String) = mutate { s ->
+        s.copy(blockedChannels = s.blockedChannels.filterNot { it.equals(channel, ignoreCase = true) })
+    }
+
+    fun addBlockedKeyword(keyword: String) {
+        val kw = keyword.trim()
+        if (kw.isEmpty()) return
+        mutate { s ->
+            if (s.blockedKeywords.contains(kw)) s
+            else s.copy(blockedKeywords = listOf(kw) + s.blockedKeywords)
+        }
+    }
+
+    fun removeBlockedKeyword(keyword: String) = mutate { s ->
+        s.copy(blockedKeywords = s.blockedKeywords.filterNot { it == keyword })
+    }
+
+    fun toggleBookmark(card: FoldedCard, folder: String = "默认收藏"): Boolean {
+        var nowBookmarked = false
+        mutate { s ->
+            val exists = s.bookmarks.any { it.id == card.id }
+            if (exists) {
+                nowBookmarked = false
+                s.copy(bookmarks = s.bookmarks.filterNot { it.id == card.id })
+            } else {
+                nowBookmarked = true
+                val folders = if (s.bookmarkFolders.contains(folder)) s.bookmarkFolders else s.bookmarkFolders + folder
+                s.copy(
+                    bookmarks = listOf(BookmarkItem(id = card.id, folder = folder, card = card)) + s.bookmarks,
+                    bookmarkFolders = folders,
+                )
+            }
+        }
+        return nowBookmarked
+    }
+
+    fun addBookmarkFolder(name: String) {
+        val n = name.trim()
+        if (n.isEmpty()) return
+        mutate { s ->
+            if (s.bookmarkFolders.contains(n)) s else s.copy(bookmarkFolders = s.bookmarkFolders + n)
+        }
+    }
+
+    fun exportFullBackupJson(): String {
+        val s = _state.value
+        val bundle = MiaoSouBackupBundle(
+            channels = s.channels,
+            blockedChannels = s.blockedChannels,
+            blockedKeywords = s.blockedKeywords,
+            bookmarks = s.bookmarks,
+            bookmarkFolders = s.bookmarkFolders,
+            tgMirror = s.tgMirror,
+            proxyUrl = s.proxyUrl,
+        )
+        return json.encodeToString(bundle)
+    }
+
+    fun importFullBackupJson(rawJson: String, merge: Boolean = true): Result<String> = runCatching {
+        val bundle = json.decodeFromString<MiaoSouBackupBundle>(rawJson)
+        mutate { s ->
+            if (merge) {
+                val mergedChannels = (s.channels + bundle.channels)
+                    .distinctBy { it.username.lowercase() }
+                val mergedBlockedCh = (s.blockedChannels + bundle.blockedChannels)
+                    .distinctBy { it.lowercase() }
+                val mergedBlockedKw = (s.blockedKeywords + bundle.blockedKeywords).distinct()
+                val mergedBookmarks = (bundle.bookmarks + s.bookmarks).distinctBy { it.id }
+                val mergedFolders = (s.bookmarkFolders + bundle.bookmarkFolders).distinct()
+                s.copy(
+                    channels = mergedChannels,
+                    blockedChannels = mergedBlockedCh,
+                    blockedKeywords = mergedBlockedKw,
+                    bookmarks = mergedBookmarks,
+                    bookmarkFolders = mergedFolders,
+                    tgMirror = bundle.tgMirror.ifBlank { s.tgMirror },
+                    proxyUrl = bundle.proxyUrl.ifBlank { s.proxyUrl },
+                )
+            } else {
+                s.copy(
+                    channels = bundle.channels.ifEmpty { defaultChannelSources() },
+                    blockedChannels = bundle.blockedChannels,
+                    blockedKeywords = bundle.blockedKeywords,
+                    bookmarks = bundle.bookmarks,
+                    bookmarkFolders = bundle.bookmarkFolders.ifEmpty { listOf("默认收藏") },
+                    tgMirror = bundle.tgMirror,
+                    proxyUrl = bundle.proxyUrl,
+                )
+            }
+        }
+        "已同步 ${bundle.channels.size} 个频道源、${bundle.bookmarks.size} 条收藏与 ${bundle.blockedChannels.size + bundle.blockedKeywords.size} 条屏蔽规则"
+    }
+}
