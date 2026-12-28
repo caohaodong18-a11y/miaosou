@@ -14,7 +14,7 @@ import (
 	"pansou/service"
 )
 
-const EngineVersion = "1.0.0-miaosou"
+const EngineVersion = "1.0.2-miaosou"
 
 // RegisterRoutes mounts MiaoSou v2 streaming, discovery, presets, and runtime-config APIs.
 func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService) {

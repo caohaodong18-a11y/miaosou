@@ -9,10 +9,12 @@ import (
 	"time"
 )
 
-// InitAndroidDNS configures net.DefaultResolver when running as a static Go binary
-// inside an Android app sandbox where /etc/resolv.conf does not exist.
-// Without this, Go's pure-Go resolver falls back to [::1]:53 and refuses all lookups.
+// InitAndroidDNS configures both TLS system CA paths (SSL_CERT_DIR) and
+// net.DefaultResolver when running as a static Go binary inside an Android app
+// sandbox where neither /etc/ssl/certs/ca-certificates.crt nor /etc/resolv.conf exists.
 func InitAndroidDNS() {
+	initAndroidCACerts()
+
 	_, err := os.Stat("/etc/resolv.conf")
 	envDNS := strings.TrimSpace(os.Getenv("MIAOSOU_DNS"))
 	if err == nil && envDNS == "" {
@@ -54,6 +56,30 @@ func InitAndroidDNS() {
 		},
 	}
 	fmt.Printf("[MiaoSou] Android DNS resolver active: %s\n", strings.Join(servers, ", "))
+}
+
+func initAndroidCACerts() {
+	if os.Getenv("SSL_CERT_FILE") != "" || os.Getenv("SSL_CERT_DIR") != "" {
+		return
+	}
+	if _, err := os.Stat("/etc/ssl/certs/ca-certificates.crt"); err == nil {
+		return
+	}
+	candidates := []string{
+		"/apex/com.android.conscrypt/cacerts",
+		"/system/etc/security/cacerts",
+	}
+	var existing []string
+	for _, dir := range candidates {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			existing = append(existing, dir)
+		}
+	}
+	if len(existing) > 0 {
+		joined := strings.Join(existing, ":")
+		_ = os.Setenv("SSL_CERT_DIR", joined)
+		fmt.Printf("[MiaoSou] Android CA cert dirs active: %s\n", joined)
+	}
 }
 
 func normalizeDNSAddr(raw string) string {

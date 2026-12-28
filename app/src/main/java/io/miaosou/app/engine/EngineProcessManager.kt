@@ -67,6 +67,7 @@ class EngineProcessManager(private val context: Context) {
             env["CACHE_MAX_SIZE_MB"] = "64"
             env["GOMEMLIMIT"] = "180MiB"
             env["GIN_MODE"] = "release"
+            env["SSL_CERT_DIR"] = "/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts"
             env["ASYNC_PLUGIN_ENABLED"] = "true"
             env["ENABLED_PLUGINS"] = "quarksoo,quark4k,quarkres,quarktv,pansearch,hunhepan,aipan,clmao,cldi,nyaa,thepiratebay,u3c3,gying,hdmoli,libvio,dy4k,dygang,feikuai,pan365,panlian,yingso,yunso,yunsou,sousou,miosou,nsgame,xb6v,zxzj,xiaoyu,xiaokupan"
             val sysDns = resolveSystemDnsServers()
