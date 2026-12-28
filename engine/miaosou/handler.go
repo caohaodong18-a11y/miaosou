@@ -15,7 +15,7 @@ import (
 	"pansou/service"
 )
 
-const EngineVersion = "1.5.0-miaosou"
+const EngineVersion = "1.5.1-miaosou"
 
 // T1 fast high-yield PanSou plugins used on Page 1; remaining plugins wake up on Page 2+ deep digging.
 var fastPluginSet = map[string]struct{}{
@@ -431,6 +431,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 	agg := NewFoldingAggregatorWithOptions(filter, AggregatorOptions{
 		Keyword:     kw,
 		AltKeywords: altKeywords,
+		Category:    category,
 		StrictMatch: strictMatch,
 		SortBy:      req.SortBy,
 		SeenIDs:     req.SeenIDs,
@@ -499,17 +500,27 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 	}
 
 	// Tiered PanSou plugin scheduling (Telegram/Cloud channel only):
-	// Page 1 -> fast T1 plugins; Page 2 -> wake up all remaining T2 plugins (up to all 75!)
+	// PanSou plugins are predominantly movie/TV pan aggregators — only enable them for "all" or "video"
+	// (or "nsgame" only for "games") so they never pollute Software / Books / Audio categories!
 	var pluginsToRun []string
 	hasMorePlugins := false
 	usePlugins := normMode == ModeTelegram && req.AdultMode != AdultOnly && searchSvc != nil && searchSvc.GetPluginManager() != nil
 	if req.PluginsEnabled != nil && !*req.PluginsEnabled {
 		usePlugins = false
 	}
+	if category != "all" && category != "video" && category != "games" {
+		usePlugins = false
+	}
 	if usePlugins {
 		var t1Plugs, t2Plugs []string
 		for _, p := range searchSvc.GetPluginManager().GetPlugins() {
 			name := p.Name()
+			if category == "games" {
+				if name == "nsgame" {
+					t1Plugs = append(t1Plugs, name)
+				}
+				continue
+			}
 			if _, fast := fastPluginSet[name]; fast {
 				t1Plugs = append(t1Plugs, name)
 			} else {

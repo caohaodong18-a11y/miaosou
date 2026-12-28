@@ -145,6 +145,24 @@ func SearchKnaben(ctx context.Context, client *http.Client, keyword string, page
 		if adultMode == AdultOnly && !isAdult {
 			continue
 		}
+		// Strict post-filter on Knaben category taxonomy (4000000 PC includes 4001000 PC/Games)
+		catLower := strings.ToLower(h.Category)
+		if category == "software" {
+			hasGameID := false
+			for _, cid := range h.CategoryId {
+				if cid == 4001000 || cid == 4002000 || cid == 4003000 {
+					hasGameID = true
+					break
+				}
+			}
+			if hasGameID || strings.Contains(catLower, "game") || strings.Contains(catLower, "movie") || strings.Contains(catLower, "tv") || strings.Contains(catLower, "audio") || strings.Contains(catLower, "book") {
+				continue
+			}
+		} else if category == "games" {
+			if strings.Contains(catLower, "movie") || strings.Contains(catLower, "tv") || strings.Contains(catLower, "audio") || strings.Contains(catLower, "book") {
+				continue
+			}
+		}
 
 		magnet := strings.TrimSpace(h.MagnetUrl)
 		if magnet == "" {
@@ -225,7 +243,9 @@ func SearchNyaaRSS(ctx context.Context, client *http.Client, keyword string, pag
 		switch category {
 		case "video":
 			catParam = "1_0"
-		case "software", "games":
+		case "software":
+			catParam = "6_1"
+		case "games":
 			catParam = "6_2"
 		case "books":
 			catParam = "3_0"

@@ -15,6 +15,8 @@ var (
 	reBracketTag = regexp.MustCompile(`[\[【（(][^\]】）)]{1,18}[\]】）)]`)
 	reQualityTag = regexp.MustCompile(`(?i)\b(4k|2160p|1080p|720p|hdr|dv|remux|web-dl|webrip|x265|x264|hevc|aac|flac|hires|apk|mod|vip|full|latest|v\d+(\.\d+)*)\b`)
 	reNonWord    = regexp.MustCompile(`[^\p{L}\p{N}]+`)
+	reNonSoftVid = regexp.MustCompile(`(?i)(\bS\d{2}E\d{2}\b|第\d+集|\b(bluray|remux|web-dl|webrip|bdrip|dvdrip)\b|双语字幕|中文字幕|国语中字|短剧全集)`)
+	reNonSoftGam = regexp.MustCompile(`(?i)(\b(fitgirl|dodi|elamigos|steamrip|switch\s*(nsp|xci|nsz)|ps4\s*fpkg|ps5\s*pkg)\b|单机游戏|学习版|免安装中文版)`)
 )
 
 // FilterConfig holds user-defined and built-in purification rules.
@@ -140,6 +142,7 @@ func stableCardID(groupKey string) string {
 type AggregatorOptions struct {
 	Keyword     string
 	AltKeywords []string // translated foreign keywords (en/ja/ru) also accepted by relevance matcher
+	Category    string   // optional category guard ("software" | "games" | "video" | ...)
 	StrictMatch bool
 	SortBy      string // "relevance" | "newest" | "sources"
 	SeenIDs     []string
@@ -153,6 +156,7 @@ type FoldingAggregator struct {
 	kwTerms     []string
 	altKeywords []string
 	altTerms    []string
+	category    string
 	strictMatch bool
 	sortBy      string
 	filter      *FilterConfig
@@ -224,6 +228,7 @@ func NewFoldingAggregatorWithOptions(filter *FilterConfig, opts AggregatorOption
 		kwTerms:     terms,
 		altKeywords: altKws,
 		altTerms:    altTerms,
+		category:    strings.ToLower(strings.TrimSpace(opts.Category)),
 		strictMatch: opts.StrictMatch,
 		sortBy:      sortBy,
 		filter:      filter,
@@ -293,6 +298,16 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 		// Strict relevance filter (skip off-topic fallback posts except in discover mode)
 		if a.strictMatch && kind != "channel" && !a.matchesKeyword(title, item.Snippet) {
 			continue
+		}
+		// Category sanity guard: drop obvious movie/TV/game noise when Software category is requested
+		if a.category == "software" {
+			if reNonSoftVid.MatchString(title) || reNonSoftGam.MatchString(title) {
+				continue
+			}
+		} else if a.category == "games" {
+			if reNonSoftVid.MatchString(title) {
+				continue
+			}
 		}
 
 		groupKey := NormalizeGroupKey(kind, title, item.Links)
