@@ -63,9 +63,18 @@ jobs:
           gradle-version: "9.9.1"
 
       - name: Build Release APK
+        env:
+          MIAOSOU_KEYSTORE_BASE64: ${{ secrets.MIAOSOU_KEYSTORE_BASE64 }}
+          MIAOSOU_KEYSTORE_PASS: ${{ secrets.MIAOSOU_KEYSTORE_PASS }}
+          MIAOSOU_KEYSTORE_ALIAS: ${{ secrets.MIAOSOU_KEYSTORE_ALIAS }}
         run: |
           set -euo pipefail
+          if [ -n "${MIAOSOU_KEYSTORE_BASE64:-}" ]; then
+            echo "$MIAOSOU_KEYSTORE_BASE64" | base64 --decode > /tmp/miaosou.jks
+            export MIAOSOU_KEYSTORE_PATH=/tmp/miaosou.jks
+          fi
           gradle assembleRelease --no-daemon
+          rm -f /tmp/miaosou.jks
           ls -lh app/build/outputs/apk/release/
 
       - name: Upload Release APK Artifact
