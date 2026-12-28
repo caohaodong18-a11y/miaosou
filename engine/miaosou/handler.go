@@ -15,7 +15,7 @@ import (
 	"pansou/service"
 )
 
-const EngineVersion = "1.3.1-miaosou"
+const EngineVersion = "1.4.0-miaosou"
 
 // T1 fast high-yield PanSou plugins used on Page 1; remaining plugins wake up on Page 2+ deep digging.
 var fastPluginSet = map[string]struct{}{
@@ -139,9 +139,13 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService)
 			}
 
 			sample := []FoldedCard{{
-				ID:      "test-1",
-				Title:   "Elden Ring Shadow of the Erdtree v1.16 [FitGirl Repack]",
-				Snippet: "Includes all DLCs, lossless repack with English/Chinese subtitles.",
+				ID:         "test-1",
+				Title:      "Elden Ring Shadow of the Erdtree v1.16 [FitGirl Repack]",
+				Snippet:    "Includes all DLCs, lossless repack with English/Chinese subtitles.",
+				Channels:   []string{},
+				Sources:    []string{},
+				Links:      []ResourceLink{},
+				CloudTypes: []string{},
 			}}
 			trCards := TranslateCards(c.Request.Context(), client, body.Translator, sample)
 			c.JSON(http.StatusOK, gin.H{
@@ -211,9 +215,10 @@ type chanTask struct {
 	beforeMsgID string
 }
 
-// selectTieredChannels picks healthy T1 channels on Page 1, and on Page 2+ simultaneously
-// paginates prior-page channels deeper via &before= cursors while waking up the next batch of T2 channels.
-func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[string]string) ([]chanTask, bool) {
+// selectTieredChannels picks healthy T1 channels on Page 1 with language-bucket quotas
+// (so enabled EN/JA/RU channels are guaranteed Page 1 slots instead of being crowded out by ZH),
+// and on Page 2+ paginates prior-page channels via &before= cursors while waking up T2 channels.
+func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[string]string, searchLangs []string, chanLangMap map[string]string) ([]chanTask, bool) {
 	const t1BatchSize = 26
 	const t2BatchSize = 26
 
@@ -233,6 +238,57 @@ func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[str
 	ordered := append(healthy, demoted...)
 
 	if page <= 1 {
+		if len(searchLangs) > 0 && len(chanLangMap) > 0 {
+			wanted := make(map[string]bool, len(searchLangs))
+			for _, l := range searchLangs {
+				wanted[l] = true
+			}
+			byLang := make(map[string][]string)
+			var zhPool []string
+			for _, ch := range ordered {
+				l := chanLangMap[normalizeChannelName(ch)]
+				if l == "" {
+					l = "zh"
+				}
+				if wanted[l] {
+					byLang[l] = append(byLang[l], ch)
+				} else if l == "zh" {
+					zhPool = append(zhPool, ch)
+				}
+			}
+			var tasks []chanTask
+			used := make(map[string]struct{})
+			// Allocate guaranteed slots per selected foreign language first
+			for _, l := range searchLangs {
+				list := byLang[l]
+				quota := 8
+				if quota > len(list) {
+					quota = len(list)
+				}
+				for _, ch := range list[:quota] {
+					tasks = append(tasks, chanTask{name: ch, isAdult: isAdult})
+					used[normalizeChannelName(ch)] = struct{}{}
+				}
+			}
+			// Fill remaining slots with Chinese channels (at least 12)
+			zhQuota := t1BatchSize - len(tasks)
+			if zhQuota < 12 {
+				zhQuota = 12
+			}
+			for _, ch := range zhPool {
+				if zhQuota <= 0 {
+					break
+				}
+				if _, ok := used[normalizeChannelName(ch)]; ok {
+					continue
+				}
+				tasks = append(tasks, chanTask{name: ch, isAdult: isAdult})
+				used[normalizeChannelName(ch)] = struct{}{}
+				zhQuota--
+			}
+			return tasks, len(ordered) > len(tasks) || len(tasks) > 0
+		}
+
 		limit := t1BatchSize
 		if limit > len(ordered) {
 			limit = len(ordered)
@@ -378,7 +434,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 			if len(chs) == 0 {
 				chs = DefaultConventionalChannelNames()
 			}
-			picked, more := selectTieredChannels(chs, false, page, nextCursors)
+			picked, more := selectTieredChannels(chs, false, page, nextCursors, searchLangs, chanLangMap)
 			tasks = append(tasks, picked...)
 			if more {
 				hasMoreChannels = true
@@ -389,7 +445,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 			if len(achs) == 0 {
 				achs = DefaultAdultChannelNames()
 			}
-			picked, more := selectTieredChannels(achs, true, page, nextCursors)
+			picked, more := selectTieredChannels(achs, true, page, nextCursors, searchLangs, chanLangMap)
 			tasks = append(tasks, picked...)
 			if more {
 				hasMoreChannels = true
@@ -555,108 +611,145 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		}()
 	}
 
-	// 3. Web + TG Graph multi-page & multi-language discovery mode
+	// 3. Open Multi-Language Meta-Engines (Knaben, Nyaa, Sukebei, FitGirl, GitHub, Rutor) + TG Graph
+	//    Runs in full for ModeDiscover, AND also boosts ModePan when foreign languages or AdultOnly are active!
 	hasMoreDiscover := false
-	if req.Mode == ModeDiscover {
-		discoverAdult := req.AdultMode == AdultOnly
-		type discoverLangQuery struct {
+	runOpenMeta := req.Mode == ModeDiscover || (req.Mode == ModePan && (len(searchLangs) > 0 || req.AdultMode != AdultOff))
+	if runOpenMeta {
+		type openQuery struct {
 			lang  string
 			query string
 		}
-		langQueries := []discoverLangQuery{{lang: "orig", query: kw}}
+		queries := []openQuery{{lang: "orig", query: kw}}
 		for _, lang := range searchLangs {
 			if q := strings.TrimSpace(translatedQueries[lang]); q != "" {
-				langQueries = append(langQueries, discoverLangQuery{lang: lang, query: q})
+				queries = append(queries, openQuery{lang: lang, query: q})
 			}
+		}
+		// Pick best English-like query for EN-centric engines (FitGirl, GitHub)
+		enQuery := kw
+		if q := strings.TrimSpace(translatedQueries["en"]); q != "" {
+			enQuery = q
+		}
+		ruQuery := strings.TrimSpace(translatedQueries["ru"])
+		if ruQuery == "" && DetectTextLang(kw) == "ru" {
+			ruQuery = kw
 		}
 
-		discoverers := []struct {
-			name string
-			fn   func(context.Context, *http.Client, string, int, bool) ([]RawItem, error)
-		}{
-			{"discover:bing", DiscoverBing},
-			{"discover:ddg", DiscoverDuckDuckGo},
-			{"discover:yandex", DiscoverYandex},
-			{"discover:tgstat", DiscoverTGStat},
-		}
-		for _, lq := range langQueries {
-			dq := lq.query
-			if discoverAdult && !strings.Contains(strings.ToLower(dq), "nsfw") && !strings.Contains(dq, "18") {
-				dq = dq + " 18+"
-			}
-			for _, d := range discoverers {
-				wg.Add(1)
-				stageName := d.name
-				if lq.lang != "orig" {
-					stageName = d.name + ":" + lq.lang
+		launchOpen := func(stage string, fn func() ([]RawItem, error)) {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				defer func() {
+					doneTasks.Add(1)
+					emitProgress(stage)
+				}()
+				items, err := fn()
+				if err == nil && len(items) > 0 {
+					emitBatch(stage, items)
 				}
-				go func(name string, query string, fn func(context.Context, *http.Client, string, int, bool) ([]RawItem, error)) {
-					defer wg.Done()
-					defer func() {
-						doneTasks.Add(1)
-						emitProgress(name)
-					}()
-					items, err := fn(ctx, client, query, page, discoverAdult)
-					if err == nil && len(items) > 0 {
-						emitBatch(name, items)
-					}
-				}(stageName, dq, d.fn)
-			}
-		}
-
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			defer func() {
-				doneTasks.Add(1)
-				emitProgress("discover:tggraph")
 			}()
-			var seeds []string
-			switch req.AdultMode {
-			case AdultOnly:
-				seeds = req.AdultChannels
-				if len(seeds) == 0 {
-					seeds = DefaultAdultChannelNames()
-				}
-			case AdultMixed:
-				reg := req.Channels
-				if len(reg) == 0 {
-					reg = DefaultConventionalChannelNames()
-				}
-				ad := req.AdultChannels
-				if len(ad) == 0 {
-					ad = DefaultAdultChannelNames()
-				}
-				seeds = append(append([]string{}, ad...), reg...)
-			default:
-				seeds = req.Channels
-				if len(seeds) == 0 {
-					seeds = DefaultConventionalChannelNames()
-				}
-			}
-			cursorMu.Lock()
-			cursorSnap := make(map[string]string, len(nextCursors))
-			for k, v := range nextCursors {
-				cursorSnap[k] = v
-			}
-			cursorMu.Unlock()
+		}
 
-			items, discCursors, moreSeeds := DiscoverFromTGGraphMultiLang(ctx, client, tgBase, kw, translatedQueries, chanLangMap, page, cursorSnap, seeds, discoverAdult)
-			if len(discCursors) > 0 {
+		// Knaben (1337x, TPB, RuTracker, TorrentGalaxy, Nyaa): run for EN/JA/RU or orig
+		knabenRan := make(map[string]struct{})
+		for _, lq := range queries {
+			q := strings.TrimSpace(lq.query)
+			if q == "" {
+				continue
+			}
+			if _, dup := knabenRan[strings.ToLower(q)]; dup {
+				continue
+			}
+			knabenRan[strings.ToLower(q)] = struct{}{}
+			qCopy, lCopy := q, lq.lang
+			launchOpen("open:knaben:"+lCopy, func() ([]RawItem, error) {
+				return SearchKnaben(ctx, client, qCopy, page, req.AdultMode)
+			})
+			if req.AdultMode != AdultOnly {
+				launchOpen("open:nyaa:"+lCopy, func() ([]RawItem, error) {
+					return SearchNyaaRSS(ctx, client, qCopy, page, false)
+				})
+			}
+			if req.AdultMode == AdultMixed || req.AdultMode == AdultOnly {
+				launchOpen("open:sukebei:"+lCopy, func() ([]RawItem, error) {
+					return SearchNyaaRSS(ctx, client, qCopy, page, true)
+				})
+			}
+		}
+
+		if req.AdultMode != AdultOnly {
+			launchOpen("open:fitgirl", func() ([]RawItem, error) {
+				return SearchFitGirl(ctx, client, enQuery, page)
+			})
+			if req.Mode == ModeDiscover {
+				launchOpen("open:github", func() ([]RawItem, error) {
+					return SearchGitHubRepos(ctx, client, enQuery, page)
+				})
+			}
+			if ruQuery != "" {
+				launchOpen("open:rutor:ru", func() ([]RawItem, error) {
+					return SearchRutor(ctx, client, ruQuery, page)
+				})
+			}
+		}
+
+		if req.Mode == ModeDiscover {
+			discoverAdult := req.AdultMode == AdultOnly
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				defer func() {
+					doneTasks.Add(1)
+					emitProgress("discover:tggraph")
+				}()
+				var seeds []string
+				switch req.AdultMode {
+				case AdultOnly:
+					seeds = req.AdultChannels
+					if len(seeds) == 0 {
+						seeds = DefaultAdultChannelNames()
+					}
+				case AdultMixed:
+					reg := req.Channels
+					if len(reg) == 0 {
+						reg = DefaultConventionalChannelNames()
+					}
+					ad := req.AdultChannels
+					if len(ad) == 0 {
+						ad = DefaultAdultChannelNames()
+					}
+					seeds = append(append([]string{}, ad...), reg...)
+				default:
+					seeds = req.Channels
+					if len(seeds) == 0 {
+						seeds = DefaultConventionalChannelNames()
+					}
+				}
 				cursorMu.Lock()
-				for k, v := range discCursors {
-					nextCursors[k] = v
+				cursorSnap := make(map[string]string, len(nextCursors))
+				for k, v := range nextCursors {
+					cursorSnap[k] = v
 				}
 				cursorMu.Unlock()
-				anyNewCursor.Store(true)
-			}
-			if moreSeeds && page < 10 {
-				hasMoreDiscover = true
-			}
-			if len(items) > 0 {
-				emitBatch("discover:tggraph", items)
-			}
-		}()
+
+				items, discCursors, moreSeeds := DiscoverFromTGGraphMultiLang(ctx, client, tgBase, kw, translatedQueries, chanLangMap, page, cursorSnap, seeds, discoverAdult)
+				if len(discCursors) > 0 {
+					cursorMu.Lock()
+					for k, v := range discCursors {
+						nextCursors[k] = v
+					}
+					cursorMu.Unlock()
+					anyNewCursor.Store(true)
+				}
+				if moreSeeds && page < 10 {
+					hasMoreDiscover = true
+				}
+				if len(items) > 0 {
+					emitBatch("discover:tggraph", items)
+				}
+			}()
+		}
 		if page < 8 {
 			hasMoreDiscover = true
 		}

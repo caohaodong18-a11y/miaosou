@@ -324,6 +324,10 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 		a.rawCnt++
 		card, exists := a.cards[groupKey]
 		if !exists {
+			site := strings.TrimSpace(item.SourceSite)
+			if site == "" && strings.HasPrefix(item.Source, "tg:") {
+				site = "TG"
+			}
 			card = &FoldedCard{
 				ID:             cardID,
 				GroupKey:       groupKey,
@@ -333,6 +337,9 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 				Kind:           kind,
 				IsAdult:        item.IsAdult,
 				PrimaryChannel: item.Channel,
+				SourceSite:     site,
+				Size:           item.Size,
+				Seeders:        item.Seeders,
 				PostURL:        item.PostURL,
 				Datetime:       item.Datetime,
 				DiscoveredChan: item.DiscoveredChan,
@@ -356,6 +363,15 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 			}
 			if item.IsAdult {
 				card.IsAdult = true
+			}
+			if card.Size == "" && item.Size != "" {
+				card.Size = item.Size
+			}
+			if item.Seeders > card.Seeders {
+				card.Seeders = item.Seeders
+			}
+			if card.SourceSite == "" && item.SourceSite != "" {
+				card.SourceSite = item.SourceSite
 			}
 		}
 
@@ -427,6 +443,11 @@ func sortCards(cards []FoldedCard, sortBy string) {
 		case "newest":
 			if !cards[i].Datetime.Equal(cards[j].Datetime) {
 				return cards[i].Datetime.After(cards[j].Datetime)
+			}
+			return cards[i].Score > cards[j].Score
+		case "seeders":
+			if cards[i].Seeders != cards[j].Seeders {
+				return cards[i].Seeders > cards[j].Seeders
 			}
 			return cards[i].Score > cards[j].Score
 		case "sources":
@@ -502,6 +523,9 @@ func computeCardScore(c *FoldedCard, kw string, terms []string, altKws []string,
 	}
 	if len(c.Images) > 0 {
 		score += 2.0
+	}
+	if c.Seeders > 0 {
+		score += math.Min(28.0, math.Log1p(float64(c.Seeders))*5.0)
 	}
 	if !c.Datetime.IsZero() {
 		ageDays := time.Since(c.Datetime).Hours() / 24.0

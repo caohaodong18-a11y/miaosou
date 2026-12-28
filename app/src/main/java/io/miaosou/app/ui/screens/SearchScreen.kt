@@ -120,10 +120,13 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
 
     val bookmarkedIds = remember(appState.bookmarks) { appState.bookmarks.map { it.id }.toSet() }
 
-    val visibleCards = remember(ui.cards, ui.selectedCloudFilter) {
-        if (ui.selectedCloudFilter == "all") ui.cards
-        else ui.cards.filter { card ->
-            card.cloudTypes.any { it.equals(ui.selectedCloudFilter, ignoreCase = true) }
+    val visibleCards = remember(ui.cards, ui.selectedCloudFilter, ui.selectedLangFilter) {
+        ui.cards.filter { card ->
+            val cloudOk = ui.selectedCloudFilter == "all" ||
+                card.cloudTypes.any { it.equals(ui.selectedCloudFilter, ignoreCase = true) }
+            val cardLang = card.lang.ifBlank { "zh" }.lowercase()
+            val langOk = ui.selectedLangFilter == "all" || cardLang == ui.selectedLangFilter
+            cloudOk && langOk
         }
     }
 
@@ -194,7 +197,7 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                             text = when (ui.mode) {
                                 SearchMode.PAN -> "搜电影、动漫、软件、无损音乐、网盘或磁力…"
                                 SearchMode.POSTS -> "搜 TG 公开频道完整原帖、APK 直链、教程…"
-                                SearchMode.DISCOVER -> "全网发现新公开频道与帖子（Bing/DDG/Yandex/TGStat）…"
+                                SearchMode.DISCOVER -> "全网聚合（Knaben/Nyaa/Sukebei/FitGirl/GitHub/Rutor/TG）…"
                             },
                             color = c.inkMuted,
                             fontSize = 14.sp,
@@ -291,7 +294,7 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
             )
         }
 
-        // Sort Order + Cloud Type Quick Filter Pills
+        // Sort Order + Language Filter + Cloud Type Quick Filter Pills
         if (ui.cards.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Row(
@@ -307,19 +310,33 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                         onClick = { vm.setSortOrder(order) },
                     )
                 }
-                if (ui.mode != SearchMode.DISCOVER) {
-                    cloudFilterOptions.forEach { (key, label) ->
-                        val count = if (key == "all") ui.cards.size else ui.cards.count { it.cloudTypes.any { t -> t.equals(key, true) } }
-                        if (key != "all" && count > 0) {
+                val langCounts = remember(ui.cards) {
+                    ui.cards.groupingBy { it.lang.ifBlank { "zh" }.lowercase() }.eachCount()
+                }
+                if (langCounts.size > 1) {
+                    listOf("all" to "全语种", "zh" to "中文", "en" to "EN", "ja" to "JA", "ru" to "RU").forEach { (code, label) ->
+                        val cnt = if (code == "all") ui.cards.size else (langCounts[code] ?: 0)
+                        if (code == "all" || cnt > 0) {
                             ZineFilterPill(
                                 label = label,
-                                selected = ui.selectedCloudFilter == key,
-                                badge = count.toString(),
-                                onClick = {
-                                    vm.setCloudFilter(if (ui.selectedCloudFilter == key) "all" else key)
-                                },
+                                selected = ui.selectedLangFilter == code,
+                                badge = cnt.toString(),
+                                onClick = { vm.setLangFilter(if (ui.selectedLangFilter == code) "all" else code) },
                             )
                         }
+                    }
+                }
+                cloudFilterOptions.forEach { (key, label) ->
+                    val count = if (key == "all") ui.cards.size else ui.cards.count { it.cloudTypes.any { t -> t.equals(key, true) } }
+                    if (key != "all" && count > 0) {
+                        ZineFilterPill(
+                            label = label,
+                            selected = ui.selectedCloudFilter == key,
+                            badge = count.toString(),
+                            onClick = {
+                                vm.setCloudFilter(if (ui.selectedCloudFilter == key) "all" else key)
+                            },
+                        )
                     }
                 }
             }
@@ -609,7 +626,9 @@ private fun FoldedResultStickerCard(
                             )
                         }
                     }
-                    if (card.primaryChannel.isNotBlank()) {
+                    if (card.sourceSite.isNotBlank() && card.sourceSite != "TG") {
+                        BadgeChip(text = card.sourceSite, bg = c.accentPrimary.copy(alpha = 0.22f), fg = c.inkPrimary)
+                    } else if (card.primaryChannel.isNotBlank()) {
                         Text(
                             text = "@${card.primaryChannel}",
                             color = c.inkMuted,
@@ -640,7 +659,7 @@ private fun FoldedResultStickerCard(
 
             Spacer(Modifier.height(6.dp))
 
-            // Title
+            // Title (with inline bilingual original subtitle when translated)
             Text(
                 text = displayTitle,
                 color = c.inkPrimary,
@@ -649,6 +668,41 @@ private fun FoldedResultStickerCard(
                 maxLines = if (expanded) 4 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (hasTranslation && !showOriginal && !card.title.equals(card.titleZh, ignoreCase = true)) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = card.title,
+                    color = c.inkMuted,
+                    fontSize = 11.5.sp,
+                    maxLines = if (expanded) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            // Resource Health Metadata Strip (Seeders / Size / Date)
+            if (card.seeders > 0 || card.size.isNotBlank() || card.datetime.length >= 10) {
+                Spacer(Modifier.height(5.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (card.seeders > 0) {
+                        val seedLabel = if (card.sourceSite == "GitHub") "★ ${card.seeders}" else "▲ ${card.seeders} 做种"
+                        BadgeChip(text = seedLabel, bg = c.emeraldOk.copy(alpha = 0.20f), fg = c.emeraldOk)
+                    }
+                    if (card.size.isNotBlank()) {
+                        BadgeChip(text = card.size, bg = c.cardElevated, fg = c.inkPrimary)
+                    }
+                    if (card.datetime.length >= 10 && !card.datetime.startsWith("0001")) {
+                        Text(
+                            text = card.datetime.substring(0, 10),
+                            color = c.inkMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
 
             // Snippet
             if (displaySnippet.isNotBlank()) {

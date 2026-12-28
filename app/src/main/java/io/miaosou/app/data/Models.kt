@@ -16,6 +16,7 @@ enum class SearchMode(val apiValue: String, val label: String) {
 @Serializable
 enum class SortOrder(val apiValue: String, val label: String) {
     RELEVANCE("relevance", "综合相关"),
+    SEEDERS("seeders", "做种最多"),
     NEWEST("newest", "最新发布"),
     SOURCES("sources", "来源最多"),
 }
@@ -151,6 +152,9 @@ data class FoldedCard(
     val kind: String = "pan",
     @SerialName("is_adult") val isAdult: Boolean = false,
     @SerialName("primary_channel") val primaryChannel: String = "",
+    @SerialName("source_site") val sourceSite: String = "",
+    val size: String = "",
+    val seeders: Int = 0,
     val channels: List<String> = emptyList(),
     val sources: List<String> = emptyList(),
     @SerialName("source_count") val sourceCount: Int = 1,

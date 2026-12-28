@@ -41,6 +41,7 @@ data class SearchUiState(
     val adultMode: AdultMode = AdultMode.OFF,
     val sortOrder: SortOrder = SortOrder.RELEVANCE,
     val selectedCloudFilter: String = "all",
+    val selectedLangFilter: String = "all",
     val isSearching: Boolean = false,
     val isDiggingMore: Boolean = false,
     val currentPage: Int = 0,
@@ -165,6 +166,10 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
 
     fun setCloudFilter(filter: String) {
         _searchUi.update { it.copy(selectedCloudFilter = filter) }
+    }
+
+    fun setLangFilter(lang: String) {
+        _searchUi.update { it.copy(selectedLangFilter = lang) }
     }
 
     fun toggleSearchLanguage(code: String) {
@@ -407,6 +412,7 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
 
     private fun applySort(cards: List<FoldedCard>, order: SortOrder): List<FoldedCard> = when (order) {
         SortOrder.RELEVANCE -> cards.sortedWith(compareByDescending<FoldedCard> { it.score }.thenByDescending { it.datetime })
+        SortOrder.SEEDERS -> cards.sortedWith(compareByDescending<FoldedCard> { it.seeders }.thenByDescending { it.score })
         SortOrder.NEWEST -> cards.sortedWith(compareByDescending<FoldedCard> { it.datetime }.thenByDescending { it.score })
         SortOrder.SOURCES -> cards.sortedWith(compareByDescending<FoldedCard> { it.sourceCount }.thenByDescending { it.links.size }.thenByDescending { it.score })
     }

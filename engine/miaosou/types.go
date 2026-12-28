@@ -65,11 +65,14 @@ type RawItem struct {
 	Kind           string // "pan" | "post" | "channel" | "web"
 	IsAdult        bool
 	Channel        string
-	Source         string // e.g. "tg:channel", "plugin:quarksoo", "discover:tggraph"
+	Source         string // e.g. "tg:channel", "plugin:quarksoo", "open:nyaa"
+	SourceSite     string // human-readable badge: "Nyaa" | "Sukebei" | "FitGirl" | "1337x" | "GitHub" | "Rutor" | "TG"
 	PostURL        string
 	Links          []ResourceLink
 	Images         []string
 	Tags           []string
+	Size           string
+	Seeders        int
 	Datetime       time.Time
 	DiscoveredChan string // populated in discover mode for 1-tap "+ Add Source"
 }
@@ -87,6 +90,9 @@ type FoldedCard struct {
 	Kind           string         `json:"kind"`                    // "pan" | "post" | "channel" | "web"
 	IsAdult        bool           `json:"is_adult"`
 	PrimaryChannel string         `json:"primary_channel,omitempty"`
+	SourceSite     string         `json:"source_site,omitempty"`
+	Size           string         `json:"size,omitempty"`
+	Seeders        int            `json:"seeders,omitempty"`
 	Channels       []string       `json:"channels"`
 	Sources        []string       `json:"sources"`
 	SourceCount    int            `json:"source_count"`
