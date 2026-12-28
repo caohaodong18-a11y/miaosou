@@ -68,6 +68,20 @@ func DefaultAdultChannelNames() []string {
 	return out
 }
 
+// ChannelLangMap returns a lowercase-username -> language code map ("zh", "en", "ja", "ru").
+func ChannelLangMap() map[string]string {
+	presets := DefaultPresetChannels()
+	out := make(map[string]string, len(presets))
+	for _, p := range presets {
+		lang := p.Lang
+		if lang == "" {
+			lang = "zh"
+		}
+		out[normalizeChannelName(p.Username)] = lang
+	}
+	return out
+}
+
 // DefaultAdKeywords lists common gambling / scam / forced-join spam markers stripped automatically.
 var DefaultAdKeywords = []string{
 	"澳门新葡京",

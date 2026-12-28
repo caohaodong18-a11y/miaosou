@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.miaosou.app.data.FoldedCard
 import io.miaosou.app.data.ResourceLink
+import io.miaosou.app.data.SearchLanguage
 import io.miaosou.app.data.SearchMode
 import io.miaosou.app.data.SortOrder
 import io.miaosou.app.engine.EngineStatus
@@ -245,7 +246,7 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
 
         Spacer(Modifier.height(8.dp))
 
-        // Three-in-One Mode Switcher + Reset / Sort row
+        // Three-in-One Mode Switcher + Multi-language Pills (syncs across Pan, Posts & Discover)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -260,6 +261,15 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                     onClick = { vm.setMode(mode) },
                 )
             }
+            Text("·", color = c.inkMuted, fontWeight = FontWeight.Black)
+            SearchLanguage.entries.forEach { lang ->
+                val enabled = appState.searchLanguages.contains(lang.code)
+                ZineFilterPill(
+                    label = "+${lang.label}",
+                    selected = enabled,
+                    onClick = { vm.toggleSearchLanguage(lang.code) },
+                )
+            }
             if (ui.currentPage >= 1 && !ui.isSearching) {
                 ZineFilterPill(
                     label = "回到最新",
@@ -267,6 +277,18 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                     onClick = { vm.resetCurrentKeyword() },
                 )
             }
+        }
+
+        if (ui.translatedQueries.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "多语种联动：" + ui.translatedQueries.entries.joinToString(" · ") { "${it.key.uppercase()}: ${it.value}" },
+                color = c.accentPrimary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         // Sort Order + Cloud Type Quick Filter Pills
@@ -529,6 +551,10 @@ private fun FoldedResultStickerCard(
 ) {
     val c = MiaoTheme.colors
     var expanded by remember(card.id) { mutableStateOf(card.links.size <= 1) }
+    val hasTranslation = card.titleZh.isNotBlank()
+    var showOriginal by remember(card.id) { mutableStateOf(false) }
+    val displayTitle = if (hasTranslation && !showOriginal) card.titleZh else card.title
+    val displaySnippet = if (hasTranslation && !showOriginal && card.snippetZh.isNotBlank()) card.snippetZh else card.snippet
 
     StickerCard(
         modifier = Modifier.fillMaxWidth(),
@@ -557,6 +583,31 @@ private fun FoldedResultStickerCard(
                     }
                     if (card.isAdult) {
                         BadgeChip(text = "18+", bg = c.adultRose, fg = Color.White)
+                    }
+                    if (card.lang.isNotBlank() && !card.lang.equals("zh", ignoreCase = true)) {
+                        BadgeChip(text = card.lang.uppercase(), bg = c.cardElevated, fg = c.inkPrimary)
+                    }
+                    if (hasTranslation) {
+                        val trLabel = when {
+                            showOriginal -> "看译文"
+                            card.translatedBy == "ai" -> "AI精翻·原文"
+                            else -> "译文·原文"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (showOriginal) c.cardElevated else c.accentSecondary.copy(alpha = 0.22f))
+                                .border(1.dp, c.stickerBorder.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                                .clickable { showOriginal = !showOriginal }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = trLabel,
+                                color = if (showOriginal) c.inkSecondary else c.inkPrimary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
                     }
                     if (card.primaryChannel.isNotBlank()) {
                         Text(
@@ -591,7 +642,7 @@ private fun FoldedResultStickerCard(
 
             // Title
             Text(
-                text = card.title,
+                text = displayTitle,
                 color = c.inkPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -600,10 +651,10 @@ private fun FoldedResultStickerCard(
             )
 
             // Snippet
-            if (card.snippet.isNotBlank()) {
+            if (displaySnippet.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = card.snippet,
+                    text = displaySnippet,
                     color = c.inkSecondary,
                     fontSize = 12.5.sp,
                     lineHeight = 18.sp,

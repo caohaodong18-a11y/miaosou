@@ -139,6 +139,7 @@ func stableCardID(groupKey string) string {
 // AggregatorOptions configures strict relevance filtering, seen-item exclusion, and sort order.
 type AggregatorOptions struct {
 	Keyword     string
+	AltKeywords []string // translated foreign keywords (en/ja/ru) also accepted by relevance matcher
 	StrictMatch bool
 	SortBy      string // "relevance" | "newest" | "sources"
 	SeenIDs     []string
@@ -150,6 +151,8 @@ type FoldingAggregator struct {
 	mu          sync.Mutex
 	keyword     string
 	kwTerms     []string
+	altKeywords []string
+	altTerms    []string
 	strictMatch bool
 	sortBy      string
 	filter      *FilterConfig
@@ -187,6 +190,19 @@ func NewFoldingAggregatorWithOptions(filter *FilterConfig, opts AggregatorOption
 			}
 		}
 	}
+	var altKws, altTerms []string
+	for _, ak := range opts.AltKeywords {
+		a := strings.ToLower(strings.TrimSpace(ak))
+		if a == "" || a == kw {
+			continue
+		}
+		altKws = append(altKws, a)
+		for _, p := range strings.Fields(a) {
+			if len([]rune(p)) >= 2 {
+				altTerms = append(altTerms, p)
+			}
+		}
+	}
 	seenIDMap := make(map[string]struct{}, len(opts.SeenIDs))
 	for _, id := range opts.SeenIDs {
 		if s := strings.TrimSpace(id); s != "" {
@@ -206,6 +222,8 @@ func NewFoldingAggregatorWithOptions(filter *FilterConfig, opts AggregatorOption
 	return &FoldingAggregator{
 		keyword:     kw,
 		kwTerms:     terms,
+		altKeywords: altKws,
+		altTerms:    altTerms,
 		strictMatch: opts.StrictMatch,
 		sortBy:      sortBy,
 		filter:      filter,
@@ -226,15 +244,23 @@ func (a *FoldingAggregator) matchesKeyword(title, snippet string) bool {
 	if strings.Contains(blob, a.keyword) {
 		return true
 	}
+	for _, ak := range a.altKeywords {
+		if strings.Contains(blob, ak) {
+			return true
+		}
+	}
 	if len(a.kwTerms) > 1 {
 		for _, t := range a.kwTerms {
 			if len([]rune(t)) >= 2 && strings.Contains(blob, t) {
 				return true
 			}
 		}
-		return false
 	}
-	// For single CJK/long term >= 4 runes, allow matching a 2-rune prefix or suffix only if strict is false
+	for _, t := range a.altTerms {
+		if len([]rune(t)) >= 3 && strings.Contains(blob, t) {
+			return true
+		}
+	}
 	return false
 }
 
@@ -303,6 +329,7 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 				GroupKey:       groupKey,
 				Title:          title,
 				Snippet:        truncateRunes(strings.TrimSpace(item.Snippet), 260),
+				Lang:           DetectTextLang(title + " " + truncateRunes(item.Snippet, 100)),
 				Kind:           kind,
 				IsAdult:        item.IsAdult,
 				PrimaryChannel: item.Channel,
@@ -382,7 +409,7 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 			card.SourceCount = 1
 		}
 		card.CloudTypes = collectCloudTypes(card.Links)
-		card.Score = computeCardScore(card, a.keyword, a.kwTerms)
+		card.Score = computeCardScore(card, a.keyword, a.kwTerms, a.altKeywords, a.altTerms)
 		dirtyKeys[groupKey] = struct{}{}
 	}
 
@@ -426,19 +453,42 @@ func (a *FoldingAggregator) Stats() (int, int, int) {
 	return a.rawCnt, len(a.cards), a.skippedSeen
 }
 
-func computeCardScore(c *FoldedCard, kw string, terms []string) float64 {
+func computeCardScore(c *FoldedCard, kw string, terms []string, altKws []string, altTerms []string) float64 {
 	score := float64(c.SourceCount)*12.0 + float64(len(c.Links))*4.0 + float64(len(c.CloudTypes))*3.0
 	if kw != "" {
 		titleLower := strings.ToLower(c.Title)
 		snipLower := strings.ToLower(c.Snippet)
+		hitTitle := strings.Contains(titleLower, kw)
+		hitSnip := strings.Contains(snipLower, kw)
+		if !hitTitle {
+			for _, ak := range altKws {
+				if strings.Contains(titleLower, ak) {
+					hitTitle = true
+					break
+				}
+			}
+		}
+		if !hitTitle && !hitSnip {
+			for _, ak := range altKws {
+				if strings.Contains(snipLower, ak) {
+					hitSnip = true
+					break
+				}
+			}
+		}
 		switch {
-		case strings.Contains(titleLower, kw):
+		case hitTitle:
 			score += 65.0
-		case strings.Contains(snipLower, kw):
+		case hitSnip:
 			score += 35.0
 		default:
 			matched := 0
 			for _, t := range terms {
+				if strings.Contains(titleLower, t) || strings.Contains(snipLower, t) {
+					matched++
+				}
+			}
+			for _, t := range altTerms {
 				if strings.Contains(titleLower, t) || strings.Contains(snipLower, t) {
 					matched++
 				}

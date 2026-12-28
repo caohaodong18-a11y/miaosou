@@ -332,6 +332,21 @@ func DiscoverFromTGGraph(
 	seedChannels []string,
 	isAdult bool,
 ) ([]RawItem, map[string]string, bool) {
+	return DiscoverFromTGGraphMultiLang(ctx, client, tgBase, keyword, nil, nil, page, cursors, seedChannels, isAdult)
+}
+
+// DiscoverFromTGGraphMultiLang extends TG-graph discovery with language-aware keyword routing.
+func DiscoverFromTGGraphMultiLang(
+	ctx context.Context,
+	client *http.Client,
+	tgBase, keyword string,
+	translatedQueries map[string]string,
+	chanLangMap map[string]string,
+	page int,
+	cursors map[string]string,
+	seedChannels []string,
+	isAdult bool,
+) ([]RawItem, map[string]string, bool) {
 	if len(seedChannels) == 0 {
 		if isAdult {
 			seedChannels = DefaultAdultChannelNames()
@@ -383,7 +398,15 @@ func DiscoverFromTGGraph(
 		if cursors != nil {
 			beforeID = cursors["disc:"+seedNorm]
 		}
-		posts, oldestID, err := ScrapeTGChannel(ctx, client, tgBase, seed, keyword, beforeID, isAdult, ModePosts, 14)
+		searchKW := keyword
+		if len(translatedQueries) > 0 && len(chanLangMap) > 0 {
+			if chLang := chanLangMap[seedNorm]; chLang != "" && chLang != "zh" {
+				if q := strings.TrimSpace(translatedQueries[chLang]); q != "" {
+					searchKW = q
+				}
+			}
+		}
+		posts, oldestID, err := ScrapeTGChannel(ctx, client, tgBase, seed, searchKW, beforeID, isAdult, ModePosts, 14)
 		if err != nil {
 			continue
 		}
@@ -391,7 +414,7 @@ func DiscoverFromTGGraph(
 			newCursors["disc:"+seedNorm] = oldestID
 		}
 		for _, p := range posts {
-			if _, exists := discovered[seedNorm]; !exists && strings.Contains(strings.ToLower(p.Title+"\n"+p.Snippet), strings.ToLower(keyword)) {
+			if _, exists := discovered[seedNorm]; !exists && strings.Contains(strings.ToLower(p.Title+"\n"+p.Snippet), strings.ToLower(searchKW)) {
 				postURL := p.PostURL
 				if postURL == "" {
 					postURL = "https://t.me/" + seedNorm

@@ -14,7 +14,7 @@ import (
 	"pansou/service"
 )
 
-const EngineVersion = "1.2.0-miaosou"
+const EngineVersion = "1.3.0-miaosou"
 
 // T1 fast high-yield PanSou plugins used on Page 1; remaining plugins wake up on Page 2+ deep digging.
 var fastPluginSet = map[string]struct{}{
@@ -84,6 +84,40 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService)
 			}
 			updated := SetRuntimeConfig(req)
 			c.JSON(http.StatusOK, updated)
+		})
+
+		v2.POST("/translate-test", func(c *gin.Context) {
+			var body struct {
+				Keyword    string           `json:"kw"`
+				Languages  []string         `json:"languages"`
+				Translator TranslatorConfig `json:"translator"`
+				ProxyURL   string           `json:"proxy_url"`
+			}
+			if err := c.ShouldBindJSON(&body); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				return
+			}
+			kw := strings.TrimSpace(body.Keyword)
+			if kw == "" {
+				kw = "老头环 破解版"
+			}
+			langs := NormalizeSearchLangs(body.Languages)
+			if len(langs) == 0 {
+				langs = []string{"en", "ja", "ru"}
+			}
+			client := BuildHTTPClient(body.ProxyURL, 12*time.Second)
+			qMap := TranslateQuery(c.Request.Context(), client, body.Translator, kw, langs)
+			sample := []FoldedCard{{
+				ID:      "test-1",
+				Title:   "Elden Ring Shadow of the Erdtree v1.16 [FitGirl Repack]",
+				Snippet: "Includes all DLCs, lossless repack with English/Chinese subtitles.",
+			}}
+			trCards := TranslateCards(c.Request.Context(), client, body.Translator, sample)
+			c.JSON(http.StatusOK, gin.H{
+				"effective_mode":     body.Translator.effectiveMode(),
+				"translated_queries": qMap,
+				"sample_card":        trCards[0],
+			})
 		})
 
 		v2.POST("/stream", func(c *gin.Context) {
@@ -236,6 +270,15 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 	if req.StrictMatch != nil {
 		strictMatch = *req.StrictMatch
 	}
+	searchLangs := NormalizeSearchLangs(req.Languages)
+	translateResults := len(searchLangs) > 0
+	if req.TranslateResults != nil {
+		translateResults = *req.TranslateResults
+	}
+	var transCfg TranslatorConfig
+	if req.Translator != nil {
+		transCfg = *req.Translator
+	}
 
 	w := c.Writer
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
@@ -250,21 +293,40 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 	}
 
 	start := time.Now()
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 24*time.Second)
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 28*time.Second)
 	defer cancel()
 
 	client := BuildHTTPClient(req.ProxyURL, 10*time.Second)
 	tgBase := ResolveTGBaseURL(req.TGMirror)
+
+	var writeMu sync.Mutex
+	var translatedQueries map[string]string
+	var altKeywords []string
+	if len(searchLangs) > 0 {
+		writeSSE(w, flusher, &writeMu, "progress", ProgressEvent{
+			Done:      0,
+			Total:     1,
+			Stage:     "多语种搜词翻译中…",
+			ElapsedMs: time.Since(start).Milliseconds(),
+		})
+		translatedQueries = TranslateQuery(ctx, client, transCfg, kw, searchLangs)
+		for _, lang := range searchLangs {
+			if q := strings.TrimSpace(translatedQueries[lang]); q != "" {
+				altKeywords = append(altKeywords, q)
+			}
+		}
+	}
+
 	filter := NewFilterConfig(req.AdultMode, req.BlockedChannels, req.BlockedKeywords)
 	agg := NewFoldingAggregatorWithOptions(filter, AggregatorOptions{
 		Keyword:     kw,
+		AltKeywords: altKeywords,
 		StrictMatch: strictMatch,
 		SortBy:      req.SortBy,
 		SeenIDs:     req.SeenIDs,
 		SeenURLs:    req.SeenURLs,
 	})
-
-	var writeMu sync.Mutex
+	chanLangMap := ChannelLangMap()
 	var cursorMu sync.Mutex
 	nextCursors := make(map[string]string, len(req.Cursors)+16)
 	for k, v := range req.Cursors {
@@ -339,7 +401,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		totalTasks++
 	}
 	if req.Mode == ModeDiscover {
-		totalTasks += 5
+		totalTasks += 5 + len(translatedQueries)*4
 	}
 	if totalTasks == 0 {
 		totalTasks = 1
@@ -360,6 +422,9 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		}
 		cards := agg.Ingest(items)
 		if len(cards) > 0 {
+			if translateResults {
+				cards = TranslateCards(ctx, client, transCfg, cards)
+			}
 			sourcesHit.Add(1)
 			writeSSE(w, flusher, &writeMu, "batch", BatchEvent{
 				Stage: stage,
@@ -389,9 +454,15 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 				case <-ctx.Done():
 					return
 				}
-				items, oldestID, err := ScrapeTGChannel(ctx, client, tgBase, task.name, kw, task.beforeMsgID, task.isAdult, req.Mode, req.MaxPerChannel)
+				norm := normalizeChannelName(task.name)
+				searchKW := kw
+				if chLang := chanLangMap[norm]; chLang != "" && chLang != "zh" {
+					if q, ok := translatedQueries[chLang]; ok && q != "" {
+						searchKW = q
+					}
+				}
+				items, oldestID, err := ScrapeTGChannel(ctx, client, tgBase, task.name, searchKW, task.beforeMsgID, task.isAdult, req.Mode, req.MaxPerChannel)
 				if err == nil {
-					norm := normalizeChannelName(task.name)
 					cursorMu.Lock()
 					if oldestID != "" && oldestID != task.beforeMsgID {
 						nextCursors[norm] = oldestID
@@ -452,14 +523,21 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		}()
 	}
 
-	// 3. Web + TG Graph multi-page discovery mode
+	// 3. Web + TG Graph multi-page & multi-language discovery mode
 	hasMoreDiscover := false
 	if req.Mode == ModeDiscover {
 		discoverAdult := req.AdultMode == AdultOnly
-		discoverQuery := kw
-		if discoverAdult && !strings.Contains(strings.ToLower(kw), "nsfw") && !strings.Contains(kw, "18") {
-			discoverQuery = kw + " 18+"
+		type discoverLangQuery struct {
+			lang  string
+			query string
 		}
+		langQueries := []discoverLangQuery{{lang: "orig", query: kw}}
+		for _, lang := range searchLangs {
+			if q := strings.TrimSpace(translatedQueries[lang]); q != "" {
+				langQueries = append(langQueries, discoverLangQuery{lang: lang, query: q})
+			}
+		}
+
 		discoverers := []struct {
 			name string
 			fn   func(context.Context, *http.Client, string, int, bool) ([]RawItem, error)
@@ -469,19 +547,29 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 			{"discover:yandex", DiscoverYandex},
 			{"discover:tgstat", DiscoverTGStat},
 		}
-		for _, d := range discoverers {
-			wg.Add(1)
-			go func(name string, fn func(context.Context, *http.Client, string, int, bool) ([]RawItem, error)) {
-				defer wg.Done()
-				defer func() {
-					doneTasks.Add(1)
-					emitProgress(name)
-				}()
-				items, err := fn(ctx, client, discoverQuery, page, discoverAdult)
-				if err == nil && len(items) > 0 {
-					emitBatch(name, items)
+		for _, lq := range langQueries {
+			dq := lq.query
+			if discoverAdult && !strings.Contains(strings.ToLower(dq), "nsfw") && !strings.Contains(dq, "18") {
+				dq = dq + " 18+"
+			}
+			for _, d := range discoverers {
+				wg.Add(1)
+				stageName := d.name
+				if lq.lang != "orig" {
+					stageName = d.name + ":" + lq.lang
 				}
-			}(d.name, d.fn)
+				go func(name string, query string, fn func(context.Context, *http.Client, string, int, bool) ([]RawItem, error)) {
+					defer wg.Done()
+					defer func() {
+						doneTasks.Add(1)
+						emitProgress(name)
+					}()
+					items, err := fn(ctx, client, query, page, discoverAdult)
+					if err == nil && len(items) > 0 {
+						emitBatch(name, items)
+					}
+				}(stageName, dq, d.fn)
+			}
 		}
 
 		wg.Add(1)
@@ -521,7 +609,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 			}
 			cursorMu.Unlock()
 
-			items, discCursors, moreSeeds := DiscoverFromTGGraph(ctx, client, tgBase, kw, page, cursorSnap, seeds, discoverAdult)
+			items, discCursors, moreSeeds := DiscoverFromTGGraphMultiLang(ctx, client, tgBase, kw, translatedQueries, chanLangMap, page, cursorSnap, seeds, discoverAdult)
 			if len(discCursors) > 0 {
 				cursorMu.Lock()
 				for k, v := range discCursors {
@@ -547,13 +635,14 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 	totalRaw, totalFolded, skippedSeen := agg.Stats()
 	hasMore := hasMoreChannels || hasMorePlugins || hasMoreDiscover || anyNewCursor.Load()
 	writeSSE(w, flusher, &writeMu, "done", DoneEvent{
-		Page:        page,
-		TotalRaw:    totalRaw,
-		TotalFolded: totalFolded,
-		SkippedSeen: skippedSeen,
-		ElapsedMs:   time.Since(start).Milliseconds(),
-		SourcesHit:  int(sourcesHit.Load()),
-		HasMore:     hasMore,
-		NextCursors: nextCursors,
+		Page:              page,
+		TotalRaw:          totalRaw,
+		TotalFolded:       totalFolded,
+		SkippedSeen:       skippedSeen,
+		ElapsedMs:         time.Since(start).Milliseconds(),
+		SourcesHit:        int(sourcesHit.Load()),
+		HasMore:           hasMore,
+		NextCursors:       nextCursors,
+		TranslatedQueries: translatedQueries,
 	})
 }

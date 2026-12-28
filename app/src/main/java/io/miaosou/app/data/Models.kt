@@ -55,10 +55,49 @@ enum class AccentPalettePreset(
 }
 
 @Serializable
+enum class SearchLanguage(val code: String, val label: String) {
+    EN("en", "英"),
+    JA("ja", "日"),
+    RU("ru", "俄"),
+}
+
+@Serializable
+enum class TranslatorMode(val apiValue: String, val label: String, val desc: String) {
+    AUTO("auto", "AI 优先 · 免费兜底", "配置 API Key 后自动用 AI 精翻，否则用术语保护免费翻译"),
+    LLM("llm", "仅 AI 语境精翻", "强制走 OpenAI 兼容接口，绝不机翻"),
+    FREE("free", "零配置免费翻译", "无需 API Key，带资源圈术语保护词典"),
+    OFF("off", "关闭翻译", "仅按原文检索与显示"),
+}
+
+@Serializable
+data class TranslatorConfigPayload(
+    val mode: String = "auto",
+    @SerialName("base_url") val baseUrl: String = "",
+    @SerialName("api_key") val apiKey: String = "",
+    val model: String = "",
+)
+
+@Serializable
+data class TranslateTestRequest(
+    val kw: String = "老头环 破解版",
+    val languages: List<String> = listOf("en", "ja", "ru"),
+    val translator: TranslatorConfigPayload = TranslatorConfigPayload(),
+    @SerialName("proxy_url") val proxyUrl: String = "",
+)
+
+@Serializable
+data class TranslateTestResponse(
+    @SerialName("effective_mode") val effectiveMode: String = "",
+    @SerialName("translated_queries") val translatedQueries: Map<String, String> = emptyMap(),
+    @SerialName("sample_card") val sampleCard: FoldedCard = FoldedCard(),
+)
+
+@Serializable
 data class ChannelSource(
     val username: String,
     val title: String,
     val category: String = "general", // media | software | games | books | general | adult
+    val lang: String = "zh",          // zh | en | ja | ru
     @SerialName("is_adult") val isAdult: Boolean = false,
     val enabled: Boolean = true,
     val tier: Int = 1,
@@ -103,7 +142,11 @@ data class FoldedCard(
     val id: String = "",
     @SerialName("group_key") val groupKey: String = "",
     val title: String = "",
+    @SerialName("title_zh") val titleZh: String = "",
     val snippet: String = "",
+    @SerialName("snippet_zh") val snippetZh: String = "",
+    @SerialName("translated_by") val translatedBy: String = "",
+    val lang: String = "",
     val kind: String = "pan",
     @SerialName("is_adult") val isAdult: Boolean = false,
     @SerialName("primary_channel") val primaryChannel: String = "",
@@ -146,6 +189,9 @@ data class StreamRequestPayload(
     @SerialName("blocked_keywords") val blockedKeywords: List<String> = emptyList(),
     @SerialName("tg_mirror") val tgMirror: String = "",
     @SerialName("proxy_url") val proxyUrl: String = "",
+    val languages: List<String> = emptyList(),
+    @SerialName("translate_results") val translateResults: Boolean = true,
+    val translator: TranslatorConfigPayload? = null,
 )
 
 @Serializable
@@ -172,6 +218,7 @@ data class DoneEventData(
     @SerialName("sources_hit") val sourcesHit: Int = 0,
     @SerialName("has_more") val hasMore: Boolean = false,
     @SerialName("next_cursors") val nextCursors: Map<String, String> = emptyMap(),
+    @SerialName("translated_queries") val translatedQueries: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -182,7 +229,7 @@ data class RuntimeConfigPayload(
 
 @Serializable
 data class MiaoSouState(
-    val schemaVersion: Int = 3,
+    val schemaVersion: Int = 4,
     val themeMode: ThemeMode = ThemeMode.AUTO,
     val accentPreset: AccentPalettePreset = AccentPalettePreset.ZINE_ACID,
     val useRemoteBackend: Boolean = false,
@@ -192,6 +239,12 @@ data class MiaoSouState(
     val subscriptionUrl: String = DEFAULT_SUBSCRIPTION_URL,
     val strictMatch: Boolean = true,
     val pluginsEnabled: Boolean = true,
+    val searchLanguages: List<String> = emptyList(), // e.g. ["en", "ja", "ru"]
+    val translateResults: Boolean = true,
+    val translatorMode: TranslatorMode = TranslatorMode.AUTO,
+    val translatorBaseUrl: String = "https://api.siliconflow.cn/v1",
+    val translatorApiKey: String = "",
+    val translatorModel: String = "Qwen/Qwen2.5-7B-Instruct",
     val channels: List<ChannelSource> = defaultChannelSources(),
     val blockedChannels: List<String> = emptyList(),
     val blockedKeywords: List<String> = emptyList(),
@@ -219,27 +272,15 @@ data class MiaoSouBackupBundle(
 )
 
 fun defaultChannelSources(): List<ChannelSource> = listOf(
-    // Fallback bootstrap set; engine /api/v2/presets automatically hydrates all 144 live-probed channels on first boot.
-    ChannelSource("tgsearchers7", "资源宇宙7", "media", false, true, 1, "综合影视动漫网盘高产频道"),
-    ChannelSource("Quark_Movies", "夸克云盘影视资源频道", "media", false, true, 1, "4K/高码率夸克网盘影视"),
-    ChannelSource("Aliyun_4K_Movies", "阿里/夸克/百度4K影视", "media", false, true, 1, "蓝光/4K电影剧集"),
-    ChannelSource("ucquark", "夸克百度UC迅雷资源分享", "media", false, true, 1, "多网盘同步影视"),
-    ChannelSource("PanjClub", "盘酱酱Club", "media", false, true, 1, "多网盘影视纪录片"),
-    ChannelSource("xx123pan", "123云盘资源频道", "media", false, true, 1, "不限速 123 云盘资源"),
-    ChannelSource("shareAliyun", "阿里云盘发布频道", "media", false, true, 1, "老牌阿里云盘资源"),
-    ChannelSource("bdwpzhpd", "百度网盘综合频道", "media", false, true, 1, "百度网盘综合资源"),
-    ChannelSource("jnjy_5", "电影资源频道(4K/REMUX)", "media", false, true, 1, "4K/原盘电影"),
-    ChannelSource("yunpanxunlei", "网盘资源收藏(迅雷)", "media", false, true, 1, "迅雷云盘资源"),
-    ChannelSource("AppPie", "AppPie", "software", false, true, 1, "精选安卓/桌面效率工具"),
-    ChannelSource("appmew", "APP喵 - 软件资源共享", "software", false, true, 1, "安卓 APK 与极客软件"),
-    ChannelSource("abskoop", "ahhhhfs｜A姐分享", "software", false, true, 1, "奇趣软件与全网干货"),
-    ChannelSource("apkdone", "APKDone Official", "software", false, true, 1, "Android APK 资源"),
-    ChannelSource("NewlearnerChannel", "Newlearnerの自留地", "software", false, true, 1, "科技资讯与软件推荐"),
-    ChannelSource("zaihuapd", "在花科技圈", "software", false, true, 1, "科技/软件/数字生活"),
-    ChannelSource("LSPosed", "LSPosed", "software", false, true, 2, "安卓玩机框架"),
-    ChannelSource("Revanced_Extended", "ReVanced Extended", "software", false, true, 2, "开源增强版应用"),
-    ChannelSource("NsSwitchGame", "switch ns 游戏资源", "games", false, true, 1, "Switch NSP/XCI 游戏"),
-    ChannelSource("PCGamesFreeDownload", "PC Games Free", "games", false, true, 2, "PC 单机与多平台游戏"),
-    ChannelSource("fc2_share", "FC2每日推荐", "adult", true, true, 1, "成人向精选推荐"),
-    ChannelSource("pikpak_share_cn", "PIKPAK资源分享", "adult", true, true, 1, "里区 PikPak 资源"),
+    // Fallback bootstrap set; engine /api/v2/presets automatically hydrates all live-probed channels on first boot.
+    ChannelSource("tgsearchers7", "资源宇宙7", "media", "zh", false, true, 1, "综合影视动漫网盘高产频道"),
+    ChannelSource("Quark_Movies", "夸克云盘影视资源频道", "media", "zh", false, true, 1, "4K/高码率夸克网盘影视"),
+    ChannelSource("AppPie", "AppPie", "software", "zh", false, true, 1, "精选安卓/桌面效率工具"),
+    ChannelSource("appmew", "APP喵 - 软件资源共享", "software", "zh", false, true, 1, "安卓 APK 与极客软件"),
+    ChannelSource("abskoop", "ahhhhfs｜A姐分享", "software", "zh", false, true, 1, "奇趣软件与全网干货"),
+    ChannelSource("apkdone", "APKDone Official", "software", "en", false, true, 1, "Android APK 资源"),
+    ChannelSource("NsSwitchGame", "switch ns 游戏资源", "games", "zh", false, true, 1, "Switch NSP/XCI 游戏"),
+    ChannelSource("PCGamesFreeDownload", "PC Games Free", "games", "en", false, true, 2, "PC 单机与多平台游戏"),
+    ChannelSource("fc2_share", "FC2每日推荐", "adult", "zh", true, true, 1, "成人向精选推荐"),
+    ChannelSource("pikpak_share_cn", "PIKPAK资源分享", "adult", "zh", true, true, 1, "里区 PikPak 资源"),
 )

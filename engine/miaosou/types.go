@@ -39,9 +39,12 @@ type StreamRequest struct {
 	PluginsEnabled  *bool             `json:"plugins_enabled,omitempty"`
 	BlockedChannels []string          `json:"blocked_channels,omitempty"`
 	BlockedKeywords []string          `json:"blocked_keywords,omitempty"`
-	TGMirror        string            `json:"tg_mirror,omitempty"`
-	ProxyURL        string            `json:"proxy_url,omitempty"`
-	MaxPerChannel   int               `json:"max_per_channel,omitempty"`
+	TGMirror         string            `json:"tg_mirror,omitempty"`
+	ProxyURL         string            `json:"proxy_url,omitempty"`
+	MaxPerChannel    int               `json:"max_per_channel,omitempty"`
+	Languages        []string          `json:"languages,omitempty"`         // optional foreign search langs: ["en","ja","ru"]
+	TranslateResults *bool             `json:"translate_results,omitempty"` // translate foreign cards back to Chinese (default true)
+	Translator       *TranslatorConfig `json:"translator,omitempty"`
 }
 
 // ResourceLink represents a single deduplicated cloud/magnet/direct URL attached to a card.
@@ -76,8 +79,12 @@ type FoldedCard struct {
 	ID             string         `json:"id"`
 	GroupKey       string         `json:"group_key"`
 	Title          string         `json:"title"`
+	TitleZh        string         `json:"title_zh,omitempty"`
 	Snippet        string         `json:"snippet,omitempty"`
-	Kind           string         `json:"kind"` // "pan" | "post" | "channel" | "web"
+	SnippetZh      string         `json:"snippet_zh,omitempty"`
+	TranslatedBy   string         `json:"translated_by,omitempty"` // "ai" | "free"
+	Lang           string         `json:"lang,omitempty"`          // "zh" | "en" | "ja" | "ru"
+	Kind           string         `json:"kind"`                    // "pan" | "post" | "channel" | "web"
 	IsAdult        bool           `json:"is_adult"`
 	PrimaryChannel string         `json:"primary_channel,omitempty"`
 	Channels       []string       `json:"channels"`
@@ -98,6 +105,7 @@ type PresetChannel struct {
 	Username    string `json:"username"`
 	Title       string `json:"title"`
 	Category    string `json:"category"` // "media" | "software" | "games" | "books" | "general" | "adult"
+	Lang        string `json:"lang,omitempty"`
 	IsAdult     bool   `json:"is_adult"`
 	Tier        int    `json:"tier,omitempty"` // 1 = fast high-yield T1, 2 = extended deep T2
 	Description string `json:"description,omitempty"`
@@ -136,12 +144,13 @@ type BatchEvent struct {
 
 // DoneEvent is emitted over SSE as event: done.
 type DoneEvent struct {
-	Page        int               `json:"page"`
-	TotalRaw    int               `json:"total_raw"`
-	TotalFolded int               `json:"total_folded"`
-	SkippedSeen int               `json:"skipped_seen"`
-	ElapsedMs   int64             `json:"elapsed_ms"`
-	SourcesHit  int               `json:"sources_hit"`
-	HasMore     bool              `json:"has_more"`
-	NextCursors map[string]string `json:"next_cursors,omitempty"`
+	Page              int               `json:"page"`
+	TotalRaw          int               `json:"total_raw"`
+	TotalFolded       int               `json:"total_folded"`
+	SkippedSeen       int               `json:"skipped_seen"`
+	ElapsedMs         int64             `json:"elapsed_ms"`
+	SourcesHit        int               `json:"sources_hit"`
+	HasMore           bool              `json:"has_more"`
+	NextCursors       map[string]string `json:"next_cursors,omitempty"`
+	TranslatedQueries map[string]string `json:"translated_queries,omitempty"`
 }

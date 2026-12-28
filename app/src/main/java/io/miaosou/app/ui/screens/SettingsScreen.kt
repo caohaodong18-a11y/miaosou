@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.miaosou.app.data.AccentPalettePreset
 import io.miaosou.app.data.ThemeMode
+import io.miaosou.app.data.TranslatorMode
 import io.miaosou.app.ui.MiaoSouViewModel
 import io.miaosou.app.ui.theme.MiaoTheme
 import io.miaosou.app.ui.theme.StickerCard
@@ -55,6 +56,12 @@ fun SettingsScreen(vm: MiaoSouViewModel, isWide: Boolean) {
     var proxyInput by remember(state.proxyUrl) { mutableStateOf(state.proxyUrl) }
     var mirrorInput by remember(state.tgMirror) { mutableStateOf(state.tgMirror) }
     var subUrlInput by remember(state.subscriptionUrl) { mutableStateOf(state.subscriptionUrl) }
+    var transMode by remember(state.translatorMode) { mutableStateOf(state.translatorMode) }
+    var transBaseUrl by remember(state.translatorBaseUrl) { mutableStateOf(state.translatorBaseUrl) }
+    var transApiKey by remember(state.translatorApiKey) { mutableStateOf(state.translatorApiKey) }
+    var transModel by remember(state.translatorModel) { mutableStateOf(state.translatorModel) }
+    var transResults by remember(state.translateResults) { mutableStateOf(state.translateResults) }
+    var transTestOutput by remember { mutableStateOf<String?>(null) }
 
     val exportFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -200,6 +207,125 @@ fun SettingsScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                         OutlinedButton(onClick = { vm.bootEngineIfNeeded() }) {
                             Text("重启/检查本地内嵌引擎", color = c.inkPrimary, fontWeight = FontWeight.Bold)
                         }
+                    }
+                }
+            }
+        }
+
+        // 2.5 High-Quality AI Translation & Multi-Language Search
+        item {
+            StickerCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("高质量翻译引擎（拒绝机翻）", color = c.inkPrimary, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        text = "配置任意 OpenAI 兼容接口（如硅基流动/智谱免费模型/DeepSeek/自建中转）即可开启 AI 语境精翻，保留软件名、版本号、破解组与番号不乱翻；未填 Key 自动启用术语保护免费兜底。",
+                        color = c.inkMuted,
+                        fontSize = 11.5.sp,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TranslatorMode.entries.forEach { m ->
+                            ZineFilterPill(
+                                label = m.label,
+                                selected = transMode == m,
+                                onClick = { transMode = m },
+                            )
+                        }
+                    }
+                    Text(transMode.desc, color = c.inkSecondary, fontSize = 11.5.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("自动将外文结果译成中文", color = c.inkPrimary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                            Text("卡片保留原文，随时一键切换「译文 / 原文」", color = c.inkMuted, fontSize = 11.5.sp)
+                        }
+                        Switch(
+                            checked = transResults,
+                            onCheckedChange = { transResults = it },
+                        )
+                    }
+                    if (transMode == TranslatorMode.AUTO || transMode == TranslatorMode.LLM) {
+                        Text("一键填入常用 API 预设", color = c.inkSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ZineFilterPill(
+                                label = "硅基流动(免费Qwen)",
+                                selected = transBaseUrl.contains("siliconflow"),
+                                onClick = {
+                                    transBaseUrl = "https://api.siliconflow.cn/v1"
+                                    transModel = "Qwen/Qwen2.5-7B-Instruct"
+                                },
+                            )
+                            ZineFilterPill(
+                                label = "智谱(免费GLM-4)",
+                                selected = transBaseUrl.contains("bigmodel.cn"),
+                                onClick = {
+                                    transBaseUrl = "https://open.bigmodel.cn/api/paas/v4"
+                                    transModel = "glm-4-flash"
+                                },
+                            )
+                            ZineFilterPill(
+                                label = "DeepSeek",
+                                selected = transBaseUrl.contains("deepseek"),
+                                onClick = {
+                                    transBaseUrl = "https://api.deepseek.com/v1"
+                                    transModel = "deepseek-chat"
+                                },
+                            )
+                        }
+                        OutlinedTextField(
+                            value = transBaseUrl,
+                            onValueChange = { transBaseUrl = it },
+                            label = { Text("OpenAI 兼容 Base URL") },
+                            placeholder = { Text("https://api.siliconflow.cn/v1") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = transApiKey,
+                            onValueChange = { transApiKey = it },
+                            label = { Text("API Key（留空自动回退免费翻译）") },
+                            placeholder = { Text("sk-...") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = transModel,
+                            onValueChange = { transModel = it },
+                            label = { Text("模型名称") },
+                            placeholder = { Text("Qwen/Qwen2.5-7B-Instruct") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                vm.saveTranslatorConfig(transMode, transBaseUrl, transApiKey, transModel, transResults)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = c.accentPrimary, contentColor = c.onAccentPrimary),
+                        ) {
+                            Text("保存翻译配置", fontWeight = FontWeight.Black)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                transTestOutput = "正在实测翻译效果…"
+                                vm.testTranslator(transMode, transBaseUrl, transApiKey, transModel) { msg ->
+                                    transTestOutput = msg
+                                }
+                            },
+                        ) {
+                            Text("实测翻译效果", color = c.inkPrimary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (!transTestOutput.isNullOrBlank()) {
+                        Text(
+                            text = transTestOutput!!,
+                            color = c.inkSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                        )
                     }
                 }
             }

@@ -62,6 +62,20 @@ class MiaoSouApiClient {
             }
         }
 
+    suspend fun testTranslation(baseUrl: String, reqBody: TranslateTestRequest): Result<TranslateTestResponse> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val url = "${baseUrl.trimEnd('/')}/api/v2/translate-test"
+                val body = json.encodeToString(reqBody).toRequestBody(jsonMediaType)
+                val req = Request.Builder().url(url).post(body).build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                    val raw = resp.body?.string().orEmpty()
+                    json.decodeFromString<TranslateTestResponse>(raw)
+                }
+            }
+        }
+
     suspend fun fetchSourceHealth(baseUrl: String): Result<List<ChannelHealthInfo>> =
         withContext(Dispatchers.IO) {
             runCatching {

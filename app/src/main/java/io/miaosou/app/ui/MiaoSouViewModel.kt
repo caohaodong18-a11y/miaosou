@@ -13,6 +13,9 @@ import io.miaosou.app.data.SearchMode
 import io.miaosou.app.data.SortOrder
 import io.miaosou.app.data.StreamEvent
 import io.miaosou.app.data.StreamRequestPayload
+import io.miaosou.app.data.TranslateTestRequest
+import io.miaosou.app.data.TranslatorConfigPayload
+import io.miaosou.app.data.TranslatorMode
 import io.miaosou.app.engine.EngineProcessManager
 import io.miaosou.app.engine.EngineStatus
 import kotlinx.coroutines.Job
@@ -45,6 +48,7 @@ data class SearchUiState(
     val totalSkippedSeen: Int = 0,
     val progress: ProgressEventData? = null,
     val doneInfo: DoneEventData? = null,
+    val translatedQueries: Map<String, String> = emptyMap(),
     val cards: List<FoldedCard> = emptyList(),
     val errorMessage: String? = null,
 )
@@ -76,8 +80,8 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
         bootEngineIfNeeded()
     }
 
-    private fun sessionKey(kw: String, mode: SearchMode, adult: AdultMode): String =
-        "${kw.trim().lowercase()}|${mode.apiValue}|${adult.apiValue}"
+    private fun sessionKey(kw: String, mode: SearchMode, adult: AdultMode, langs: List<String>): String =
+        "${kw.trim().lowercase()}|${mode.apiValue}|${adult.apiValue}|${langs.sorted().joinToString(",")}"
 
     fun bootEngineIfNeeded() {
         val s = store.state.value
@@ -96,14 +100,17 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
 
     private fun hydratePresetsIfNeeded() {
         val curState = store.state.value
-        val needsV3Refresh = curState.schemaVersion < 3 || curState.channels.size < 50
-        if (!needsV3Refresh) return
+        val needsV4Refresh = curState.schemaVersion < 4 || curState.channels.size < 180
+        if (!needsV4Refresh) return
         viewModelScope.launch {
             apiClient.fetchEnginePresets(activeBaseUrl()).onSuccess { presets ->
-                if (curState.schemaVersion < 3 && presets.isNotEmpty()) {
-                    // Upgrade from older media-heavy presets to v1.2 software/game/adult-focused live catalog
-                    store.mutate { s -> s.copy(schemaVersion = 3, channels = presets) }
-                    showToast("已升级至 v1.2 重装活源库（共 ${presets.size} 个实测活频道）")
+                if (curState.schemaVersion < 4 && presets.isNotEmpty()) {
+                    // Upgrade to v1.3 multi-community multi-language catalog while preserving user-added channels
+                    val presetKeys = presets.map { it.username.lowercase() }.toSet()
+                    val customKept = curState.channels.filter { !presetKeys.contains(it.username.lowercase()) && it.category != "media" }
+                    val merged = presets + customKept
+                    store.mutate { s -> s.copy(schemaVersion = 4, channels = merged) }
+                    showToast("已升级至 v1.3 跨社区多语种源库（共 ${merged.size} 个实测活源）")
                 } else {
                     val added = store.mergeSubscribedChannels(presets)
                     if (added > 0) {
@@ -160,6 +167,75 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
         _searchUi.update { it.copy(selectedCloudFilter = filter) }
     }
 
+    fun toggleSearchLanguage(code: String) {
+        val c = code.lowercase()
+        store.mutate { s ->
+            val next = if (s.searchLanguages.contains(c)) {
+                s.searchLanguages - c
+            } else {
+                s.searchLanguages + c
+            }
+            s.copy(searchLanguages = next)
+        }
+        val active = store.state.value.searchLanguages
+        showToast(
+            if (active.isEmpty()) "已切回仅中文原词检索"
+            else "已联动多语种检索：${active.joinToString(" / ") { it.uppercase() }}（含全网发现）",
+        )
+    }
+
+    fun saveTranslatorConfig(
+        mode: TranslatorMode,
+        baseUrl: String,
+        apiKey: String,
+        model: String,
+        translateResults: Boolean,
+    ) {
+        store.mutate {
+            it.copy(
+                translatorMode = mode,
+                translatorBaseUrl = baseUrl.trim(),
+                translatorApiKey = apiKey.trim(),
+                translatorModel = model.trim(),
+                translateResults = translateResults,
+            )
+        }
+        showToast("翻译引擎配置已保存")
+    }
+
+    fun testTranslator(
+        mode: TranslatorMode,
+        baseUrl: String,
+        apiKey: String,
+        model: String,
+        onResult: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val s = store.state.value
+            val req = TranslateTestRequest(
+                kw = "老头环 破解版",
+                languages = listOf("en", "ja", "ru"),
+                translator = TranslatorConfigPayload(
+                    mode = mode.apiValue,
+                    baseUrl = baseUrl.trim(),
+                    apiKey = apiKey.trim(),
+                    model = model.trim(),
+                ),
+                proxyUrl = s.proxyUrl,
+            )
+            apiClient.testTranslation(activeBaseUrl(), req)
+                .onSuccess { res ->
+                    val qSummary = res.translatedQueries.entries.joinToString(" · ") { "${it.key.uppercase()}: ${it.value}" }
+                    val cardTitle = res.sampleCard.titleZh.ifBlank { res.sampleCard.title }
+                    val byLabel = if (res.sampleCard.translatedBy == "ai") "AI 语境精翻" else "术语保护免费兜底"
+                    onResult("模式：$byLabel\n扩词：$qSummary\n样卡译文：$cardTitle")
+                }
+                .onFailure { err ->
+                    onResult("测试失败：${err.message}")
+                }
+        }
+    }
+
     /**
      * Executes a search. If the same (keyword, mode, adultMode) was already searched in this session
      * and [forceReset] is false, it automatically digs the next historical page excluding already-seen cards.
@@ -172,7 +248,8 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
         }
 
         val currentUi = _searchUi.value
-        val key = sessionKey(kw, currentUi.mode, currentUi.adultMode)
+        val langs = store.state.value.searchLanguages
+        val key = sessionKey(kw, currentUi.mode, currentUi.adultMode, langs)
         if (forceReset) {
             sessions.remove(key)
         }
@@ -195,7 +272,7 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
     fun resetCurrentKeyword() {
         val ui = _searchUi.value
         if (ui.query.isBlank()) return
-        sessions.remove(sessionKey(ui.query, ui.mode, ui.adultMode))
+        sessions.remove(sessionKey(ui.query, ui.mode, ui.adultMode, store.state.value.searchLanguages))
         showToast("已重置游标，回到最新第 1 页")
         runSearchPage(kw = ui.query.trim(), appendToExisting = false)
     }
@@ -206,7 +283,8 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
             store.addSearchHistory(kw)
         }
 
-        val key = sessionKey(kw, currentUi.mode, currentUi.adultMode)
+        val langs = store.state.value.searchLanguages
+        val key = sessionKey(kw, currentUi.mode, currentUi.adultMode, langs)
         val session = if (appendToExisting) {
             sessions.getOrPut(key) { DigSession() }
         } else {
@@ -255,6 +333,14 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
                 blockedKeywords = s.blockedKeywords,
                 tgMirror = s.tgMirror,
                 proxyUrl = s.proxyUrl,
+                languages = s.searchLanguages,
+                translateResults = s.translateResults,
+                translator = TranslatorConfigPayload(
+                    mode = s.translatorMode.apiValue,
+                    baseUrl = s.translatorBaseUrl,
+                    apiKey = s.translatorApiKey,
+                    model = s.translatorModel,
+                ),
             )
 
             var newCardsThisRound = 0
@@ -295,6 +381,7 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
                                 currentPage = updatedSession.page,
                                 hasMore = updatedSession.hasMore,
                                 totalSkippedSeen = updatedSession.totalSkipped,
+                                translatedQueries = ev.data.translatedQueries.ifEmpty { it.translatedQueries },
                                 doneInfo = ev.data,
                             )
                         }
