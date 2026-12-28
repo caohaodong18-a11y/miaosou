@@ -1,5 +1,5 @@
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "updated_at": "2026-12-29",
   "description": "MiaoSou v1.5.0 ultra-broad strictly-audited multi-language live Telegram channel catalog.",
   "channels": [
@@ -1014,7 +1014,7 @@
     {
       "username": "premium_ebooks",
       "title": "Bookishfrenzy | Premium Ebooks and Audiobooks",
-      "category": "software",
+      "category": "books",
       "lang": "en",
       "is_adult": false,
       "tier": 1,
@@ -1077,7 +1077,7 @@
     {
       "username": "QukanMovie",
       "title": "115影视资源分享频道",
-      "category": "software",
+      "category": "video",
       "is_adult": false,
       "tier": 1,
       "description": "",
@@ -1576,7 +1576,11 @@
       "is_adult": false,
       "tier": 1,
       "description": "",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "games",
+        "software"
+      ]
     },
     {
       "username": "ApkVision",
@@ -1585,7 +1589,11 @@
       "lang": "en",
       "is_adult": false,
       "tier": 1,
-      "description": "THE BEST MODS FOR ANDROID. Games & Apps – 100% Safe 🌐 Web: https://apkvision.org 💵 Ads: @c"
+      "description": "THE BEST MODS FOR ANDROID. Games & Apps – 100% Safe 🌐 Web: https://apkvision.org 💵 Ads: @c",
+      "categories": [
+        "games",
+        "software"
+      ]
     },
     {
       "username": "AyraProject",
@@ -1599,7 +1607,7 @@
     {
       "username": "ClashR_for_Windows_Channel",
       "title": "Clash for Windows 汉化公告板",
-      "category": "games",
+      "category": "software",
       "is_adult": false,
       "tier": 1,
       "description": "讨论组： https://t.me/+Se4RSc06w8QK1HiS Clash汉化补丁项目地址： https://github.com/BoyceLig/Clash_",
@@ -1662,11 +1670,15 @@
     {
       "username": "LDAPK",
       "title": "零度资源分享-破解软件/游戏分享",
-      "category": "games",
+      "category": "software",
       "is_adult": false,
       "tier": 1,
       "description": "零度分享社是你喜欢的福利破解软件大全！分享精品软件、绅士游戏、破解VPN等内容. 广告/投稿/反馈 @LDZYW",
-      "lang": "zh"
+      "lang": "zh",
+      "categories": [
+        "software",
+        "games"
+      ]
     },
     {
       "username": "liyuans",
@@ -1752,11 +1764,15 @@
     {
       "username": "qqfxs",
       "title": "浅秋分享社 | 破解软件 |游戏分享",
-      "category": "games",
+      "category": "software",
       "is_adult": false,
       "tier": 1,
       "description": "分享 游戏资源 |辅助工具 |破解软件 | 每日更新 合作： @qiu99994",
-      "lang": "zh"
+      "lang": "zh",
+      "categories": [
+        "software",
+        "games"
+      ]
     },
     {
       "username": "rvalue_daily",
@@ -1860,11 +1876,15 @@
     {
       "username": "zhiyuanfxs",
       "title": "纸鸢分享社-破解软件|游戏分享",
-      "category": "games",
+      "category": "software",
       "is_adult": false,
       "tier": 1,
       "description": "收集最新PC/安卓软件、游戏及游戏Mod等资源下载，每日更新 投稿 | 合作联系： @kite49",
-      "lang": "zh"
+      "lang": "zh",
+      "categories": [
+        "software",
+        "games"
+      ]
     },
     {
       "username": "zhujiwiki_info",
@@ -2031,7 +2051,7 @@
     {
       "username": "dianying4K",
       "title": "4K影视屋(分屋）-蓝光无损电影",
-      "category": "audio",
+      "category": "video",
       "lang": "zh",
       "is_adult": false,
       "tier": 1,
@@ -2040,7 +2060,7 @@
     {
       "username": "MovieAnywhere",
       "title": "电影爱好者",
-      "category": "audio",
+      "category": "video",
       "lang": "zh",
       "is_adult": false,
       "tier": 1,
@@ -2049,10 +2069,10 @@
     {
       "username": "netflix_bus",
       "title": "Telegram合租频道【Netflix,Disney,HBO,Prim,Spotify,Tid",
-      "category": "audio",
+      "category": "video",
       "lang": "zh",
       "is_adult": false,
-      "tier": 1,
+      "tier": 2,
       "description": "奈飞小铺官网： https://ihezu.fun 万人售后群： https://t.me/joinchat/V2Qxg-u4XncM3F9m 合作联系： @biggermer"
     },
     {
@@ -2697,10 +2717,10 @@
     {
       "username": "yyets_subtitles",
       "title": "人人影视字幕文件",
-      "category": "software",
+      "category": "video",
       "lang": "zh",
       "is_adult": false,
-      "tier": 2,
+      "tier": 1,
       "description": "片源可在在 rarbg.to 搜索下载。推荐使用 qBittorrent作为下载工具。可在 GitHub 搜索 trackers 并添加到软件，可提高下载速度。 （频道不代表人人影"
     },
     {
@@ -2913,7 +2933,7 @@
     {
       "username": "awesomeDIYgod",
       "title": "一起偷偷观察 DIYgod",
-      "category": "audio",
+      "category": "software",
       "lang": "zh",
       "is_adult": false,
       "tier": 2,
@@ -2940,16 +2960,16 @@
     {
       "username": "Aliyun_4K_Movies",
       "title": "阿里/夸克/百度4K影视",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
-      "tier": 2,
+      "tier": 1,
       "description": "4K蓝光影视",
       "lang": "zh"
     },
     {
       "username": "bdwpzhpd",
       "title": "百度网盘综合频道",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
       "tier": 2,
       "description": "百度网盘综合",
@@ -2958,34 +2978,34 @@
     {
       "username": "Channel_Shares_115",
       "title": "Shares_115_Channel",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
-      "tier": 2,
+      "tier": 1,
       "description": "115网盘大库",
       "lang": "zh"
     },
     {
       "username": "jnjy_5",
       "title": "电影资源频道(4K/原盘)",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
-      "tier": 2,
+      "tier": 1,
       "description": "4K/REMUX原盘",
       "lang": "zh"
     },
     {
       "username": "Lsp115",
       "title": "115网盘资源分享频道",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
-      "tier": 2,
+      "tier": 1,
       "description": "115网盘精选",
       "lang": "zh"
     },
     {
       "username": "PanjClub",
       "title": "盘酱酱Club",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
       "tier": 2,
       "description": "多网盘精选资源",
@@ -2994,7 +3014,7 @@
     {
       "username": "Q66Share",
       "title": "阿里云盘吧",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
       "tier": 2,
       "description": "阿里/多盘综合",
@@ -3003,43 +3023,43 @@
     {
       "username": "Quark_Movies",
       "title": "夸克云盘影视资源频道",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
-      "tier": 2,
+      "tier": 1,
       "description": "夸克网盘影视",
       "lang": "zh"
     },
     {
       "username": "shareAliyun",
       "title": "阿里云盘发布频道",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
-      "tier": 2,
+      "tier": 1,
       "description": "阿里云盘综合",
       "lang": "zh"
     },
     {
       "username": "tgsearchers7",
       "title": "资源宇宙7",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
-      "tier": 2,
+      "tier": 1,
       "description": "综合网盘资源高产频道",
       "lang": "zh"
     },
     {
       "username": "ucquark",
       "title": "夸克百度UC迅雷资源分享",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
-      "tier": 2,
+      "tier": 1,
       "description": "多网盘同步影视",
       "lang": "zh"
     },
     {
       "username": "vip115hot",
       "title": "懒狗集中营-115/多盘",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
       "tier": 2,
       "description": "115/多盘综合",
@@ -3048,7 +3068,7 @@
     {
       "username": "xx123pan",
       "title": "123云盘资源频道",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
       "tier": 2,
       "description": "不限速123云盘",
@@ -3057,7 +3077,7 @@
     {
       "username": "yunpanxunlei",
       "title": "网盘资源收藏(迅雷)",
-      "category": "media",
+      "category": "video",
       "is_adult": false,
       "tier": 2,
       "description": "迅雷云盘资源",
@@ -3066,200 +3086,349 @@
     {
       "username": "apk_18",
       "title": "Apk app mod hack download 18",
-      "category": "adult",
+      "category": "adult_games",
       "is_adult": true,
       "tier": 1,
       "description": "",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "adult_games"
+      ]
     },
     {
       "username": "blender_nsfw",
       "title": "BLENDER NSFW | 3d arts",
-      "category": "adult",
+      "category": "adult_anime",
       "is_adult": true,
       "tier": 1,
       "description": "Группа 18+ Здесь будут публиковаться NSFW арты, сделанные в SFM/Blender Коммисиии отк",
-      "lang": "ru"
+      "lang": "ru",
+      "categories": [
+        "adult_anime"
+      ]
     },
     {
       "username": "caribbean",
       "title": "Caribbean",
-      "category": "adult",
+      "category": "adult_jav",
       "is_adult": true,
       "tier": 1,
       "description": "",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "adult_jav"
+      ]
     },
     {
       "username": "f95zone",
       "title": "F95zone",
-      "category": "adult",
+      "category": "adult_games",
       "is_adult": true,
       "tier": 1,
       "description": "",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "adult_games"
+      ]
     },
     {
       "username": "fc2_share",
       "title": "FC2每日推荐",
-      "category": "adult",
+      "category": "adult_jav",
       "is_adult": true,
       "tier": 1,
       "description": "",
-      "lang": "ja"
+      "lang": "ja",
+      "categories": [
+        "adult_jav"
+      ]
     },
     {
       "username": "Galgamer_Channel",
       "title": "Galgame 频道",
-      "category": "adult",
+      "category": "adult_games",
       "lang": "zh",
       "is_adult": true,
       "tier": 1,
-      "description": "Galgame 资讯和推荐 你→ @Galgamer →马猴烧酒 友链： @visualgalgame @galpatch @erogamecloud 文章： https://Ga"
+      "description": "Galgame 资讯和推荐 你→ @Galgamer →马猴烧酒 友链： @visualgalgame @galpatch @erogamecloud 文章： https://Ga",
+      "categories": [
+        "adult_games"
+      ]
     },
     {
       "username": "hentai_stream",
       "title": "Hentai",
-      "category": "adult",
+      "category": "adult_anime",
       "is_adult": true,
       "tier": 1,
       "description": "Watch free anime in this anime world",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "adult_anime"
+      ]
     },
     {
       "username": "honkai_nsfw",
       "title": "Honkai star rail 18+",
-      "category": "adult",
+      "category": "adult_anime",
       "is_adult": true,
       "tier": 1,
       "description": "",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "adult_anime",
+        "adult_manga"
+      ]
     },
     {
       "username": "jav_channel",
       "title": "JAV Code Extractor",
-      "category": "adult",
+      "category": "adult_jav",
       "is_adult": true,
       "tier": 1,
       "description": "Hai sayang",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "adult_jav"
+      ]
     },
     {
       "username": "jav_online",
       "title": "JAV Online - Watch JAV HD | High Quality",
-      "category": "adult",
+      "category": "adult_jav",
       "is_adult": true,
       "tier": 1,
       "description": "The Best Free JAV Online, Free Download and Watching AV Photo Shots. Latest and hotte",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "adult_jav"
+      ]
     },
     {
       "username": "kuqun",
       "title": "酷群搜索 - 官方频道 @kuqun_bot",
-      "category": "adult",
+      "category": "adult_jav",
       "lang": "zh",
       "is_adult": true,
-      "tier": 1,
-      "description": "发现有趣的人、有用的资源和有价值的观点。 酷群-导航搜索 @kuqun_bot 登對-成人社交 @dengdui_bot"
+      "tier": 2,
+      "description": "发现有趣的人、有用的资源和有价值的观点。 酷群-导航搜索 @kuqun_bot 登對-成人社交 @dengdui_bot",
+      "categories": [
+        "adult_jav",
+        "adult_cosplay"
+      ]
     },
     {
       "username": "lsjss4",
       "title": "老司机破解软件资源",
-      "category": "adult",
+      "category": "adult_games",
       "lang": "zh",
       "is_adult": true,
       "tier": 1,
-      "description": ""
+      "description": "",
+      "categories": [
+        "adult_games",
+        "adult_jav"
+      ]
     },
     {
       "username": "manhwa18",
       "title": "РИКОШЕТ 18+",
-      "category": "adult",
+      "category": "adult_manga",
       "is_adult": true,
       "tier": 1,
       "description": "",
-      "lang": "ru"
+      "lang": "ru",
+      "categories": [
+        "adult_manga"
+      ]
     },
     {
       "username": "manhwa_nsfw",
       "title": "Manhwa NSFW",
-      "category": "adult",
+      "category": "adult_manga",
       "is_adult": true,
       "tier": 1,
       "description": "",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "adult_manga"
+      ]
     },
     {
       "username": "nsfw_games",
       "title": "NSFW Game Tips",
-      "category": "adult",
+      "category": "adult_games",
       "is_adult": true,
       "tier": 1,
       "description": "Adult Game Tips for Everyone (No Japanese Hentai) Tips? Feel Free To Message Me!",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "adult_games"
+      ]
     },
     {
       "username": "onlyfans_free",
       "title": "OnlyPacks",
-      "category": "adult",
+      "category": "adult_cosplay",
       "is_adult": true,
       "tier": 1,
       "description": "",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "adult_cosplay"
+      ]
     },
     {
       "username": "pikpak_share",
       "title": "pikpak公益分享",
-      "category": "adult",
+      "category": "adult_jav",
       "is_adult": true,
       "tier": 1,
       "description": "",
-      "lang": "zh"
+      "lang": "zh",
+      "categories": [
+        "adult_jav",
+        "adult_anime",
+        "adult_games",
+        "adult_cosplay"
+      ]
     },
     {
       "username": "webtoon_18",
       "title": "Webtoon 18+ HOT",
-      "category": "adult",
+      "category": "adult_manga",
       "is_adult": true,
       "tier": 1,
       "description": "Read Webtoon 18+",
-      "lang": "en"
+      "lang": "en",
+      "categories": [
+        "adult_manga"
+      ]
     },
     {
       "username": "XHGame",
       "title": "ACG绅士游戏/黄油精选/动漫色色/免费分享",
-      "category": "adult",
+      "category": "adult_games",
       "is_adult": true,
       "tier": 1,
       "description": "二次元绅士游戏资源分享频道 交流群： https://t.me/Acgamesq 解压密码打开exe文件即可看到，不必多问",
-      "lang": "zh"
+      "lang": "zh",
+      "categories": [
+        "adult_games",
+        "adult_anime"
+      ]
     },
     {
       "username": "ecchi_manga",
       "title": "Manga manhwa manhuwa comics english translated 1",
-      "category": "adult",
+      "category": "adult_manga",
       "lang": "en",
       "is_adult": true,
       "tier": 2,
-      "description": "Ecchi manhwa manga comics"
+      "description": "Ecchi manhwa manga comics",
+      "categories": [
+        "adult_manga"
+      ]
     },
     {
       "username": "Pornhwa_Channel",
       "title": "Pornhwa Channel",
-      "category": "adult",
+      "category": "adult_manga",
       "lang": "en",
       "is_adult": true,
       "tier": 2,
-      "description": "Owner:- [ @InverseTohka ]"
+      "description": "Owner:- [ @InverseTohka ]",
+      "categories": [
+        "adult_manga"
+      ]
     },
     {
       "username": "Shelter_Lamoz571",
       "title": "Lаmоz571 🔞",
-      "category": "adult",
+      "category": "adult_anime",
       "lang": "ru",
       "is_adult": true,
       "tier": 2,
-      "description": "Мастерня ленивого автора lamoz571. Преимущественно занимаюсь SFW/NSFW разной тематики рабо"
+      "description": "Мастерня ленивого автора lamoz571. Преимущественно занимаюсь SFW/NSFW разной тематики рабо",
+      "categories": [
+        "adult_anime",
+        "adult_manga"
+      ]
+    },
+    {
+      "username": "AppDoDo",
+      "title": "APPDO 数字生活指南",
+      "category": "software",
+      "categories": [
+        "software"
+      ],
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "41K 订阅 · 精选效率软件、数字工具与实用资源"
+    },
+    {
+      "username": "miaoaaaaa",
+      "title": "APP喵 - 精选",
+      "category": "software",
+      "categories": [
+        "software"
+      ],
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "20.9K 订阅 · 软件/开源/极客工具每日精选"
+    },
+    {
+      "username": "getintopc",
+      "title": "Get Into PC Official",
+      "category": "software",
+      "categories": [
+        "software"
+      ],
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "12.8K 订阅 · Windows 破解软件与专业工具直链"
+    },
+    {
+      "username": "filecr",
+      "title": "Joy MODs / FileCR",
+      "category": "software",
+      "categories": [
+        "software",
+        "games"
+      ],
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "5.4K 订阅 · 破解软件与 Mod APK 高速发布"
+    },
+    {
+      "username": "ModYoloOfficial",
+      "title": "ModYOLO Official",
+      "category": "software",
+      "categories": [
+        "software",
+        "games"
+      ],
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "安卓解锁/Mod APK 与破解手游官方频道"
+    },
+    {
+      "username": "android_mod_apk",
+      "title": "Android Mod Premium APK",
+      "category": "software",
+      "categories": [
+        "software",
+        "games"
+      ],
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Android 高级版破解 APK 聚合"
     }
   ]
 }

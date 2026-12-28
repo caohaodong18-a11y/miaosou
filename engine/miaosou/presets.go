@@ -28,8 +28,8 @@ func DefaultPresetChannels() []PresetChannel {
 			return
 		}
 		cachedPresets = []PresetChannel{
-			{Username: "tgsearchers7", Title: "资源宇宙7", Category: "media", Tier: 1},
-			{Username: "Quark_Movies", Title: "夸克云盘影视", Category: "media", Tier: 1},
+			{Username: "tgsearchers7", Title: "资源宇宙7", Category: "video", Tier: 1},
+			{Username: "Quark_Movies", Title: "夸克云盘影视", Category: "video", Tier: 1},
 			{Username: "AppPie", Title: "AppPie", Category: "software", Tier: 1},
 			{Username: "NsSwitchGame", Title: "Switch NS 游戏", Category: "games", Tier: 1},
 		}
@@ -56,16 +56,21 @@ func DefaultConventionalChannelNames() []string {
 	return append(t1, t2...)
 }
 
-// DefaultAdultChannelNames returns usernames of all adult/niche preset channels.
+// DefaultAdultChannelNames returns usernames of all adult/niche preset channels ordered by Tier.
 func DefaultAdultChannelNames() []string {
 	presets := DefaultPresetChannels()
-	out := make([]string, 0, 12)
+	var t1, t2 []string
 	for _, p := range presets {
-		if p.IsAdult {
-			out = append(out, p.Username)
+		if !p.IsAdult {
+			continue
+		}
+		if p.Tier <= 1 {
+			t1 = append(t1, p.Username)
+		} else {
+			t2 = append(t2, p.Username)
 		}
 	}
-	return out
+	return append(t1, t2...)
 }
 
 // ChannelLangMap returns a lowercase-username -> language code map ("zh", "en", "ja", "ru").
@@ -82,7 +87,7 @@ func ChannelLangMap() map[string]string {
 	return out
 }
 
-// ChannelCategoryMap returns a lowercase-username -> category map ("software", "games", "media", "books", "audio", "adult").
+// ChannelCategoryMap returns a lowercase-username -> primary category map.
 func ChannelCategoryMap() map[string]string {
 	presets := DefaultPresetChannels()
 	out := make(map[string]string, len(presets))
@@ -91,7 +96,17 @@ func ChannelCategoryMap() map[string]string {
 		if cat == "" {
 			cat = "general"
 		}
-		out[normalizeChannelName(p.Username)] = cat
+		out[normalizeChannelName(p.Username)] = NormalizeCategory(cat)
+	}
+	return out
+}
+
+// ChannelPresetMap returns a lowercase-username -> PresetChannel map supporting multi-category routing.
+func ChannelPresetMap() map[string]PresetChannel {
+	presets := DefaultPresetChannels()
+	out := make(map[string]PresetChannel, len(presets))
+	for _, p := range presets {
+		out[normalizeChannelName(p.Username)] = p
 	}
 	return out
 }

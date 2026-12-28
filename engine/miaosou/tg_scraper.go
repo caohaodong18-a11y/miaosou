@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
+	"golang.org/x/net/html"
 )
 
 var (
@@ -24,18 +25,27 @@ var (
 		{"baidu", regexp.MustCompile(`https?://pan\.baidu\.com/s/[A-Za-z0-9_-]+(?:\?pwd=[A-Za-z0-9]+)?`)},
 		{"115", regexp.MustCompile(`https?://(?:115\.com|115cdn\.com|anxia\.com)/s/[A-Za-z0-9_-]+(?:\?password=[A-Za-z0-9]+)?`)},
 		{"uc", regexp.MustCompile(`https?://drive\.uc\.cn/s/[A-Za-z0-9_-]+`)},
-		{"123", regexp.MustCompile(`https?://(?:www\.)?(?:123pan|123684|123865|123912)\.com/s/[A-Za-z0-9_-]+`)},
+		{"123", regexp.MustCompile(`https?://(?:www\.)?(?:123pan|123684|123865|123912|123865|123912|123684)\.(?:com|cn)/s/[A-Za-z0-9_-]+`)},
 		{"tianyi", regexp.MustCompile(`https?://cloud\.189\.cn/(?:t/[A-Za-z0-9_-]+|web/share\?code=[A-Za-z0-9_-]+)`)},
 		{"xunlei", regexp.MustCompile(`https?://pan\.xunlei\.com/s/[A-Za-z0-9_-]+`)},
 		{"mobile", regexp.MustCompile(`https?://caiyun\.139\.com/[A-Za-z0-9/?=&_-]+`)},
 		{"pikpak", regexp.MustCompile(`https?://mypikpak\.com/s/[A-Za-z0-9_-]+`)},
+		// International high-frequency file hosts for cracked software & adult games
+		{"gofile", regexp.MustCompile(`https?://gofile\.io/d/[A-Za-z0-9_-]+`)},
+		{"pixeldrain", regexp.MustCompile(`https?://pixeldrain\.com/(?:u|l)/[A-Za-z0-9_-]+`)},
+		{"mega", regexp.MustCompile(`https?://mega\.nz/(?:file|folder)/[A-Za-z0-9_#-]+`)},
+		{"mediafire", regexp.MustCompile(`https?://(?:www\.)?mediafire\.com/(?:file|folder)/[A-Za-z0-9_/-]+`)},
+		{"buzzheavier", regexp.MustCompile(`https?://(?:buzzheavier\.com|bzzhr\.co)/[A-Za-z0-9_-]+`)},
+		{"qiwi", regexp.MustCompile(`https?://qiwi\.gg/file/[A-Za-z0-9_-]+`)},
+		{"1fichier", regexp.MustCompile(`https?://1fichier\.com/\?[A-Za-z0-9]+`)},
+		{"workupload", regexp.MustCompile(`https?://workupload\.com/(?:file|archive)/[A-Za-z0-9]+`)},
 		{"magnet", regexp.MustCompile(`magnet:\?xt=urn:btih:[A-Za-z0-9]{32,40}[^\s"'<>]*`)},
 		{"ed2k", regexp.MustCompile(`ed2k://\|file\|[^\s"'<>]+`)},
 	}
-	reGenericURL  = regexp.MustCompile(`https?://[^\s"'<>()]+`)
-	rePwdExtract  = regexp.MustCompile(`(?i)(?:提取码|访问码|密码|pwd|code)\s*[:：=]?\s*([A-Za-z0-9]{4,8})`)
-	reBgImageURL  = regexp.MustCompile(`url\(['"]?(https?://[^'")]+)['"]?\)`)
-	reHashtag     = regexp.MustCompile(`#([\p{L}\p{N}_]{2,24})`)
+	reGenericURL = regexp.MustCompile(`https?://[^\s"'<>()]+`)
+	rePwdExtract = regexp.MustCompile(`(?i)(?:提取码|访问码|解压码|解压密码|密码|pwd|pass(?:word)?|code)\s*[:：=]?\s*([A-Za-z0-9_.@-]{4,16})`)
+	reBgImageURL = regexp.MustCompile(`url\(['"]?(https?://[^'")]+)['"]?\)`)
+	reHashtag    = regexp.MustCompile(`#([\p{L}\p{N}_]{2,24})`)
 )
 
 // ScrapeTGChannel fetches https://<tgBase>/s/<channel>?q=<keyword>[&before=<beforeMsgID>]
@@ -99,8 +109,8 @@ func ParseTGChannelHTML(r io.Reader, channel string, isAdult bool, mode SearchMo
 	return items, err
 }
 
-// ParseTGChannelHTMLWithCursor parses Telegram preview HTML and extracts the oldest message ID
-// so callers can pass it as &before=<oldestID> to paginate deeper into channel history.
+// ParseTGChannelHTMLWithCursor parses Telegram preview HTML in a single DOM pass (no per-message HTML re-parsing)
+// and extracts the oldest message ID so callers can paginate deeper via &before=<oldestID>.
 func ParseTGChannelHTMLWithCursor(r io.Reader, channel string, isAdult bool, mode SearchMode, maxItems int) ([]RawItem, string, error) {
 	doc, err := goquery.NewDocumentFromReader(r)
 	if err != nil {
@@ -136,9 +146,8 @@ func ParseTGChannelHTMLWithCursor(r io.Reader, channel string, isAdult bool, mod
 			return true
 		}
 
-		// Preserve line breaks from <br>
-		htmlText, _ := textNode.Html()
-		plainText := htmlWithLineBreaks(htmlText, textNode.Text())
+		// Zero-reparse single-pass DOM extraction preserving <br> line breaks + hrefs
+		plainText, hrefs := extractNodeTextAndHrefs(textNode.Get(0))
 		if strings.TrimSpace(plainText) == "" {
 			return true
 		}
@@ -149,14 +158,6 @@ func ParseTGChannelHTMLWithCursor(r io.Reader, channel string, isAdult bool, mod
 				dt = parsed
 			}
 		}
-
-		// Collect all hrefs inside the message text
-		var hrefs []string
-		textNode.Find("a[href]").Each(func(_ int, a *goquery.Selection) {
-			if h, ok := a.Attr("href"); ok && strings.HasPrefix(h, "http") {
-				hrefs = append(hrefs, h)
-			}
-		})
 
 		links := extractLinks(plainText, hrefs, channel, postURL, dt, mode == ModePosts)
 		if mode == ModePan && len(links) == 0 {
@@ -210,24 +211,51 @@ func ParseTGChannelHTMLWithCursor(r io.Reader, channel string, isAdult bool, mod
 	return items, oldestStr, nil
 }
 
-func htmlWithLineBreaks(rawHTML, fallback string) string {
-	if rawHTML == "" {
-		return strings.TrimSpace(fallback)
+// extractNodeTextAndHrefs walks an *html.Node subtree once to extract clean line-broken text and all http(s) hrefs.
+func extractNodeTextAndHrefs(root *html.Node) (string, []string) {
+	if root == nil {
+		return "", nil
 	}
-	replacer := strings.NewReplacer("<br/>", "\n", "<br />", "\n", "<br>", "\n")
-	s := replacer.Replace(rawHTML)
-	doc, err := goquery.NewDocumentFromReader(strings.NewReader("<div>" + s + "</div>"))
-	if err != nil {
-		return strings.TrimSpace(fallback)
+	var sb strings.Builder
+	var hrefs []string
+	var walk func(n *html.Node)
+	walk = func(n *html.Node) {
+		switch n.Type {
+		case html.TextNode:
+			sb.WriteString(n.Data)
+		case html.ElementNode:
+			if n.Data == "br" {
+				sb.WriteByte('\n')
+				return
+			}
+			if n.Data == "a" {
+				for _, a := range n.Attr {
+					if a.Key == "href" && (strings.HasPrefix(a.Val, "http://") || strings.HasPrefix(a.Val, "https://") || strings.HasPrefix(a.Val, "magnet:")) {
+						hrefs = append(hrefs, a.Val)
+						break
+					}
+				}
+			}
+			if n.Data == "p" || n.Data == "div" || n.Data == "li" {
+				if sb.Len() > 0 {
+					sb.WriteByte('\n')
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
 	}
-	lines := strings.Split(doc.Text(), "\n")
-	var cleaned []string
-	for _, l := range lines {
+	walk(root)
+
+	rawLines := strings.Split(sb.String(), "\n")
+	cleaned := make([]string, 0, len(rawLines))
+	for _, l := range rawLines {
 		if t := strings.TrimSpace(l); t != "" {
 			cleaned = append(cleaned, t)
 		}
 	}
-	return strings.Join(cleaned, "\n")
+	return strings.Join(cleaned, "\n"), hrefs
 }
 
 func extractPostTitle(text string) string {
@@ -236,16 +264,15 @@ func extractPostTitle(text string) string {
 		if t == "" || strings.HasPrefix(t, "http://") || strings.HasPrefix(t, "https://") {
 			continue
 		}
-		// Strip common leading prefixes like "名称：" / "资源："
-		for _, pfx := range []string{"名称：", "名称:", "片名：", "片名:", "标题：", "标题:", "资源：", "资源:", "软件：", "软件:"} {
+		for _, pfx := range []string{"名称：", "名称:", "片名：", "片名:", "标题：", "标题:", "资源：", "资源:", "软件：", "软件:", "游戏：", "游戏:"} {
 			t = strings.TrimPrefix(t, pfx)
 		}
 		t = strings.TrimSpace(t)
 		if t != "" {
-			return truncateRunes(t, 88)
+			return truncateRunes(t, 96)
 		}
 	}
-	return truncateRunes(strings.TrimSpace(text), 88)
+	return truncateRunes(strings.TrimSpace(text), 96)
 }
 
 func extractLinks(text string, hrefs []string, channel, postURL string, dt time.Time, includeDirect bool) []ResourceLink {
@@ -297,7 +324,7 @@ func extractLinks(text string, hrefs []string, channel, postURL string, dt time.
 			linkType := "direct"
 			if strings.Contains(lower, "github.com/") || strings.Contains(lower, "gitlab.com/") {
 				linkType = "github"
-			} else if strings.HasSuffix(lower, ".apk") {
+			} else if strings.HasSuffix(lower, ".apk") || strings.HasSuffix(lower, ".xapk") {
 				linkType = "apk"
 			}
 			out = append(out, ResourceLink{

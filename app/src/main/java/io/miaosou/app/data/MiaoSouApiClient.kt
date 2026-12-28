@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 sealed interface StreamEvent {
     data class Progress(val data: ProgressEventData) : StreamEvent
     data class Batch(val data: BatchEventData) : StreamEvent
+    data class TranslatePatch(val data: TranslatePatchEventData) : StreamEvent
     data class Done(val data: DoneEventData) : StreamEvent
     data class Error(val message: String) : StreamEvent
 }
@@ -45,6 +46,19 @@ class MiaoSouApiClient {
                 val body = json.encodeToString(RuntimeConfigPayload(proxyUrl = proxyUrl, tgMirror = tgMirror))
                     .toRequestBody(jsonMediaType)
                 val req = Request.Builder().url(url).post(body).build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                }
+            }
+        }
+
+    suspend fun clearEngineCache(baseUrl: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val req = Request.Builder()
+                    .url("${baseUrl.trimEnd('/')}/api/v2/cache/clear")
+                    .post("{}".toRequestBody(jsonMediaType))
+                    .build()
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) error("HTTP ${resp.code}")
                 }
@@ -172,6 +186,10 @@ class MiaoSouApiClient {
                         "batch" -> runCatching {
                             json.decodeFromString<BatchEventData>(raw)
                         }.onSuccess { trySend(StreamEvent.Batch(it)) }
+
+                        "translate_patch" -> runCatching {
+                            json.decodeFromString<TranslatePatchEventData>(raw)
+                        }.onSuccess { trySend(StreamEvent.TranslatePatch(it)) }
 
                         "done" -> runCatching {
                             json.decodeFromString<DoneEventData>(raw)

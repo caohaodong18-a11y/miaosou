@@ -1,10 +1,18 @@
 package io.miaosou.app.data
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -14,8 +22,18 @@ class MiaoSouStore(context: Context) {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
+        prettyPrint = false // Compact JSON for faster disk serialization
+    }
+    private val exportJson = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
         prettyPrint = true
     }
+
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val writeMutex = Mutex()
+    @Volatile
+    private var pendingPersistJob: Job? = null
 
     private val _state = MutableStateFlow(loadInitial())
     val state: StateFlow<MiaoSouState> = _state.asStateFlow()
@@ -27,20 +45,28 @@ class MiaoSouStore(context: Context) {
         }.getOrElse { MiaoSouState() }
     }
 
-    private fun persist(newState: MiaoSouState) {
-        runCatching {
-            val tmp = File(stateFile.parentFile, "miaosou_state.tmp")
-            tmp.writeText(json.encodeToString(newState))
-            tmp.renameTo(stateFile)
+    // Debounced, serialized, atomic background disk persistence (zero main-thread blocking!)
+    private fun schedulePersist() {
+        pendingPersistJob?.cancel()
+        pendingPersistJob = ioScope.launch {
+            delay(120)
+            val snapshot = _state.value
+            writeMutex.withLock {
+                runCatching {
+                    val tmp = File(stateFile.parentFile, "miaosou_state.tmp")
+                    tmp.writeText(json.encodeToString(snapshot))
+                    if (!tmp.renameTo(stateFile)) {
+                        tmp.copyTo(stateFile, overwrite = true)
+                        tmp.delete()
+                    }
+                }
+            }
         }
     }
 
     fun mutate(transform: (MiaoSouState) -> MiaoSouState) {
-        _state.update { current ->
-            val next = transform(current)
-            persist(next)
-            next
-        }
+        _state.update { current -> transform(current) }
+        schedulePersist()
     }
 
     fun addSearchHistory(keyword: String) {
@@ -67,12 +93,14 @@ class MiaoSouStore(context: Context) {
                 s
             } else {
                 added = true
+                val resolvedCat = if (isAdult) "adult" else category
                 s.copy(
                     channels = listOf(
                         ChannelSource(
                             username = clean,
                             title = title.ifBlank { "@$clean" },
-                            category = if (isAdult) "adult" else category,
+                            category = resolvedCat,
+                            categories = listOf(resolvedCat),
                             isAdult = isAdult,
                             enabled = true,
                         ),
@@ -171,6 +199,18 @@ class MiaoSouStore(context: Context) {
         return nowBookmarked
     }
 
+    fun saveBookmarkToFolder(card: FoldedCard, folder: String) {
+        val targetFolder = folder.trim().ifEmpty { "默认收藏" }
+        mutate { s ->
+            val folders = if (s.bookmarkFolders.contains(targetFolder)) s.bookmarkFolders else s.bookmarkFolders + targetFolder
+            val filtered = s.bookmarks.filterNot { it.id == card.id }
+            s.copy(
+                bookmarks = listOf(BookmarkItem(id = card.id, folder = targetFolder, card = card)) + filtered,
+                bookmarkFolders = folders,
+            )
+        }
+    }
+
     fun addBookmarkFolder(name: String) {
         val n = name.trim()
         if (n.isEmpty()) return
@@ -190,11 +230,11 @@ class MiaoSouStore(context: Context) {
             tgMirror = s.tgMirror,
             proxyUrl = s.proxyUrl,
         )
-        return json.encodeToString(bundle)
+        return exportJson.encodeToString(bundle)
     }
 
     fun importFullBackupJson(rawJson: String, merge: Boolean = true): Result<String> = runCatching {
-        val bundle = json.decodeFromString<MiaoSouBackupBundle>(rawJson)
+        val bundle = exportJson.decodeFromString<MiaoSouBackupBundle>(rawJson)
         mutate { s ->
             if (merge) {
                 val mergedChannels = (s.channels + bundle.channels)

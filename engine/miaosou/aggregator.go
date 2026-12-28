@@ -2,6 +2,7 @@ package miaosou
 
 import (
 	"crypto/sha1"
+	"encoding/base32"
 	"encoding/hex"
 	"math"
 	"regexp"
@@ -15,8 +16,24 @@ var (
 	reBracketTag = regexp.MustCompile(`[\[【（(][^\]】）)]{1,18}[\]】）)]`)
 	reQualityTag = regexp.MustCompile(`(?i)\b(4k|2160p|1080p|720p|hdr|dv|remux|web-dl|webrip|x265|x264|hevc|aac|flac|hires|apk|mod|vip|full|latest|v\d+(\.\d+)*)\b`)
 	reNonWord    = regexp.MustCompile(`[^\p{L}\p{N}]+`)
-	reNonSoftVid = regexp.MustCompile(`(?i)(\bS\d{2}E\d{2}\b|第\d+集|\b(bluray|remux|web-dl|webrip|bdrip|dvdrip)\b|双语字幕|中文字幕|国语中字|短剧全集)`)
-	reNonSoftGam = regexp.MustCompile(`(?i)(\b(fitgirl|dodi|elamigos|steamrip|switch\s*(nsp|xci|nsz)|ps4\s*fpkg|ps5\s*pkg)\b|单机游戏|学习版|免安装中文版)`)
+	reMagnetBTIH = regexp.MustCompile(`(?i)urn:btih:([A-Za-z0-9]{32,40})`)
+	rePanShareID = []struct {
+		Type string
+		Re   *regexp.Regexp
+	}{
+		{"quark", regexp.MustCompile(`(?i)pan\.quark\.cn/s/([A-Za-z0-9_-]+)`)},
+		{"aliyun", regexp.MustCompile(`(?i)(?:aliyundrive|alipan)\.com/s/([A-Za-z0-9_-]+)`)},
+		{"baidu", regexp.MustCompile(`(?i)pan\.baidu\.com/s/([A-Za-z0-9_-]+)`)},
+		{"115", regexp.MustCompile(`(?i)(?:115\.com|115cdn\.com|anxia\.com)/s/([A-Za-z0-9_-]+)`)},
+		{"uc", regexp.MustCompile(`(?i)drive\.uc\.cn/s/([A-Za-z0-9_-]+)`)},
+		{"123", regexp.MustCompile(`(?i)(?:123pan|123684|123865|123912)\.(?:com|cn)/s/([A-Za-z0-9_-]+)`)},
+		{"tianyi", regexp.MustCompile(`(?i)cloud\.189\.cn/(?:t/|web/share\?code=)([A-Za-z0-9_-]+)`)},
+		{"xunlei", regexp.MustCompile(`(?i)pan\.xunlei\.com/s/([A-Za-z0-9_-]+)`)},
+		{"pikpak", regexp.MustCompile(`(?i)mypikpak\.com/s/([A-Za-z0-9_-]+)`)},
+		{"gofile", regexp.MustCompile(`(?i)gofile\.io/d/([A-Za-z0-9_-]+)`)},
+		{"pixeldrain", regexp.MustCompile(`(?i)pixeldrain\.com/(?:u|l)/([A-Za-z0-9_-]+)`)},
+		{"mega", regexp.MustCompile(`(?i)mega\.nz/(?:file|folder)/([A-Za-z0-9_-]+)`)},
+	}
 )
 
 // FilterConfig holds user-defined and built-in purification rules.
@@ -112,9 +129,62 @@ func (f *FilterConfig) Allow(item RawItem) bool {
 	return true
 }
 
+// ExtractResourceFingerprints derives canonical content fingerprints from links:
+//   - BitTorrent InfoHash (both 40-char hex and 32-char base32 normalized to lowercase 40-char hex)
+//   - Cloud-drive share IDs (Quark, Aliyun, Baidu, 115, UC, 123, Tianyi, Xunlei, PikPak, Gofile, Pixeldrain, Mega)
+// This allows cross-site identical resources with different titles to collapse into a single rich card.
+func ExtractResourceFingerprints(links []ResourceLink) []string {
+	if len(links) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(links))
+	out := make([]string, 0, len(links))
+	add := func(fp string) {
+		if fp == "" {
+			return
+		}
+		if _, ok := seen[fp]; !ok {
+			seen[fp] = struct{}{}
+			out = append(out, fp)
+		}
+	}
+
+	for _, lk := range links {
+		u := strings.TrimSpace(lk.URL)
+		if u == "" {
+			continue
+		}
+		if m := reMagnetBTIH.FindStringSubmatch(u); len(m) >= 2 {
+			rawHash := strings.TrimSpace(m[1])
+			if len(rawHash) == 40 {
+				add("btih:" + strings.ToLower(rawHash))
+				continue
+			}
+			if len(rawHash) == 32 {
+				if decoded, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(strings.ToUpper(rawHash)); err == nil && len(decoded) == 20 {
+					add("btih:" + hex.EncodeToString(decoded))
+					continue
+				}
+			}
+		}
+		for _, p := range rePanShareID {
+			if m := p.Re.FindStringSubmatch(u); len(m) >= 2 {
+				add("pan:" + p.Type + ":" + m[1])
+				break
+			}
+		}
+	}
+	return out
+}
+
 // NormalizeGroupKey computes a canonical folding key so identical resources posted
 // across multiple channels collapse into a single FoldedCard.
 func NormalizeGroupKey(kind, title string, links []ResourceLink) string {
+	// Primary key: canonical InfoHash if present on a single-torrent item
+	if fps := ExtractResourceFingerprints(links); len(fps) > 0 && strings.HasPrefix(fps[0], "btih:") {
+		return "fp:" + fps[0]
+	}
+
 	clean := strings.TrimSpace(title)
 	clean = reBracketTag.ReplaceAllString(clean, " ")
 	clean = reQualityTag.ReplaceAllString(clean, " ")
@@ -138,36 +208,41 @@ func stableCardID(groupKey string) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// AggregatorOptions configures strict relevance filtering, seen-item exclusion, and sort order.
+// AggregatorOptions configures strict relevance filtering, exclusion syntax, seen-item exclusion, and sort order.
 type AggregatorOptions struct {
-	Keyword     string
-	AltKeywords []string // translated foreign keywords (en/ja/ru) also accepted by relevance matcher
-	Category    string   // optional category guard ("software" | "games" | "video" | ...)
-	StrictMatch bool
-	SortBy      string // "relevance" | "newest" | "sources"
-	SeenIDs     []string
-	SeenURLs    []string
+	Keyword      string
+	AltKeywords  []string // translated foreign keywords (en/ja/ru) also accepted by relevance matcher
+	ExcludeTerms []string // inline "-word" terms to exclude
+	SiteFilters  []string // inline "site:xxx" source filters
+	Category     string   // canonical category guard ("software" | "games" | "adult_games" | ...)
+	StrictMatch  bool
+	SortBy       string // "relevance" | "newest" | "sources" | "seeders"
+	SeenIDs      []string
+	SeenURLs     []string
 }
 
-// FoldingAggregator incrementally filters, deduplicates, folds, and ranks incoming RawItems.
+// FoldingAggregator incrementally filters, classifies, deduplicates, folds, and ranks incoming RawItems.
 type FoldingAggregator struct {
-	mu          sync.Mutex
-	keyword     string
-	kwTerms     []string
-	altKeywords []string
-	altTerms    []string
-	category    string
-	strictMatch bool
-	sortBy      string
-	filter      *FilterConfig
-	seenIDs     map[string]struct{}
-	seenURLs    map[string]struct{}
-	cards       map[string]*FoldedCard
-	linkSet     map[string]map[string]struct{}
-	chanSet     map[string]map[string]struct{}
-	srcSet      map[string]map[string]struct{}
-	rawCnt      int
-	skippedSeen int
+	mu           sync.Mutex
+	keyword      string
+	kwTerms      []string
+	altKeywords  []string
+	altTerms     []string
+	excludeTerms []string
+	siteFilters  []string
+	category     string
+	strictMatch  bool
+	sortBy       string
+	filter       *FilterConfig
+	seenIDs      map[string]struct{}
+	seenURLs     map[string]struct{}
+	cards        map[string]*FoldedCard
+	fpToGroupKey map[string]string // InfoHash / PanShareID -> canonical groupKey
+	linkSet      map[string]map[string]struct{}
+	chanSet      map[string]map[string]struct{}
+	srcSet       map[string]map[string]struct{}
+	rawCnt       int
+	skippedSeen  int
 }
 
 // NewFoldingAggregator creates a thread-safe streaming folder.
@@ -185,15 +260,32 @@ func NewFoldingAggregator(filter *FilterConfig, keyword ...string) *FoldingAggre
 
 // NewFoldingAggregatorWithOptions creates a folder with strict relevance, seen exclusion, and sorting.
 func NewFoldingAggregatorWithOptions(filter *FilterConfig, opts AggregatorOptions) *FoldingAggregator {
-	kw := strings.ToLower(strings.TrimSpace(opts.Keyword))
-	var terms []string
-	if kw != "" {
-		for _, p := range strings.Fields(kw) {
-			if p != "" {
-				terms = append(terms, p)
-			}
+	pq := ParseSearchQuery(opts.Keyword)
+	kw := strings.ToLower(strings.TrimSpace(pq.CleanQuery))
+	if kw == "" {
+		kw = strings.ToLower(strings.TrimSpace(opts.Keyword))
+	}
+	terms := pq.IncludeTerms
+	if len(terms) == 0 && kw != "" {
+		terms = strings.Fields(kw)
+	}
+
+	excl := make([]string, 0, len(pq.ExcludeTerms)+len(opts.ExcludeTerms))
+	excl = append(excl, pq.ExcludeTerms...)
+	for _, e := range opts.ExcludeTerms {
+		if s := strings.ToLower(strings.TrimSpace(e)); s != "" {
+			excl = append(excl, s)
 		}
 	}
+
+	sFilters := make([]string, 0, len(pq.SiteFilters)+len(opts.SiteFilters))
+	sFilters = append(sFilters, pq.SiteFilters...)
+	for _, sf := range opts.SiteFilters {
+		if s := strings.ToLower(strings.TrimSpace(sf)); s != "" {
+			sFilters = append(sFilters, s)
+		}
+	}
+
 	var altKws, altTerms []string
 	for _, ak := range opts.AltKeywords {
 		a := strings.ToLower(strings.TrimSpace(ak))
@@ -224,20 +316,23 @@ func NewFoldingAggregatorWithOptions(filter *FilterConfig, opts AggregatorOption
 		sortBy = "relevance"
 	}
 	return &FoldingAggregator{
-		keyword:     kw,
-		kwTerms:     terms,
-		altKeywords: altKws,
-		altTerms:    altTerms,
-		category:    strings.ToLower(strings.TrimSpace(opts.Category)),
-		strictMatch: opts.StrictMatch,
-		sortBy:      sortBy,
-		filter:      filter,
-		seenIDs:     seenIDMap,
-		seenURLs:    seenURLMap,
-		cards:       make(map[string]*FoldedCard, 64),
-		linkSet:     make(map[string]map[string]struct{}, 64),
-		chanSet:     make(map[string]map[string]struct{}, 64),
-		srcSet:      make(map[string]map[string]struct{}, 64),
+		keyword:      kw,
+		kwTerms:      terms,
+		altKeywords:  altKws,
+		altTerms:     altTerms,
+		excludeTerms: excl,
+		siteFilters:  sFilters,
+		category:     NormalizeCategory(opts.Category),
+		strictMatch:  opts.StrictMatch,
+		sortBy:       sortBy,
+		filter:       filter,
+		seenIDs:      seenIDMap,
+		seenURLs:     seenURLMap,
+		cards:        make(map[string]*FoldedCard, 64),
+		fpToGroupKey: make(map[string]string, 128),
+		linkSet:      make(map[string]map[string]struct{}, 64),
+		chanSet:      make(map[string]map[string]struct{}, 64),
+		srcSet:       make(map[string]map[string]struct{}, 64),
 	}
 }
 
@@ -269,6 +364,31 @@ func (a *FoldingAggregator) matchesKeyword(title, snippet string) bool {
 	return false
 }
 
+func (a *FoldingAggregator) matchesExcludeOrSite(item RawItem, title string) bool {
+	if len(a.excludeTerms) > 0 {
+		blob := strings.ToLower(title + "\n" + item.Snippet)
+		for _, ex := range a.excludeTerms {
+			if ex != "" && strings.Contains(blob, ex) {
+				return false
+			}
+		}
+	}
+	if len(a.siteFilters) > 0 {
+		srcBlob := strings.ToLower(item.SourceSite + " " + item.Channel + " " + item.Source)
+		matched := false
+		for _, sf := range a.siteFilters {
+			if strings.Contains(srcBlob, sf) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
+	return true
+}
+
 // Ingest processes a batch of RawItems and returns only newly created or updated unseen cards.
 func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 	a.mu.Lock()
@@ -276,9 +396,6 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 
 	dirtyKeys := make(map[string]struct{}, len(items))
 	for _, item := range items {
-		if !a.filter.Allow(item) {
-			continue
-		}
 		title := strings.TrimSpace(item.Title)
 		if title == "" {
 			title = firstLine(item.Snippet)
@@ -286,6 +403,19 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 		if title == "" {
 			continue
 		}
+
+		// Unified content classifier (also guards against adult leakage into conventional searches)
+		cls := ClassifyItem(item)
+		if cls.IsAdult {
+			item.IsAdult = true
+		}
+		if !a.filter.Allow(item) {
+			continue
+		}
+		if !a.matchesExcludeOrSite(item, title) {
+			continue
+		}
+
 		kind := item.Kind
 		if kind == "" {
 			if len(item.Links) > 0 {
@@ -299,18 +429,24 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 		if a.strictMatch && kind != "channel" && !a.matchesKeyword(title, item.Snippet) {
 			continue
 		}
-		// Category sanity guard: drop obvious movie/TV/game noise when Software category is requested
-		if a.category == "software" {
-			if reNonSoftVid.MatchString(title) || reNonSoftGam.MatchString(title) {
-				continue
-			}
-		} else if a.category == "games" {
-			if reNonSoftVid.MatchString(title) {
-				continue
-			}
+
+		// Unified category admission guard across all 11 categories
+		if !MatchesRequestedCategory(a.category, cls) {
+			continue
 		}
 
-		groupKey := NormalizeGroupKey(kind, title, item.Links)
+		// Two-tier folding: first match by canonical InfoHash / PanShareID fingerprint, then normalized title
+		fps := ExtractResourceFingerprints(item.Links)
+		groupKey := ""
+		for _, fp := range fps {
+			if existingKey, ok := a.fpToGroupKey[fp]; ok {
+				groupKey = existingKey
+				break
+			}
+		}
+		if groupKey == "" {
+			groupKey = NormalizeGroupKey(kind, title, item.Links)
+		}
 		cardID := stableCardID(groupKey)
 
 		// Exclude already-seen cards from previous deep-digging pages
@@ -336,6 +472,18 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 			filteredLinks = unseenLinks
 		}
 
+		// Register all fingerprints onto this groupKey for future cross-source folding
+		for _, fp := range fps {
+			if _, exists := a.fpToGroupKey[fp]; !exists {
+				a.fpToGroupKey[fp] = groupKey
+			}
+		}
+
+		resolvedCat := cls.Category
+		if resolvedCat == "" {
+			resolvedCat = item.Category
+		}
+
 		a.rawCnt++
 		card, exists := a.cards[groupKey]
 		if !exists {
@@ -353,7 +501,7 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 				IsAdult:        item.IsAdult,
 				PrimaryChannel: item.Channel,
 				SourceSite:     site,
-				Category:       item.Category,
+				Category:       resolvedCat,
 				Size:           item.Size,
 				Seeders:        item.Seeders,
 				Badges:         ExtractSmartBadges(title, item.Snippet),
@@ -381,6 +529,9 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 			if item.IsAdult {
 				card.IsAdult = true
 			}
+			if card.Category == "" && resolvedCat != "" {
+				card.Category = resolvedCat
+			}
 			if card.Size == "" && item.Size != "" {
 				card.Size = item.Size
 			}
@@ -389,6 +540,11 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 			}
 			if card.SourceSite == "" && item.SourceSite != "" {
 				card.SourceSite = item.SourceSite
+			}
+			for _, b := range ExtractSmartBadges(title, item.Snippet) {
+				if len(card.Badges) < 6 && !containsStr(card.Badges, b) {
+					card.Badges = append(card.Badges, b)
+				}
 			}
 		}
 
@@ -454,6 +610,30 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 	return out
 }
 
+// ApplyTranslationPatches updates stored cards in-place and returns the updated FoldedCard snapshots
+// (used to seamlessly support legacy clients via event: batch re-emit).
+func (a *FoldingAggregator) ApplyTranslationPatches(patches []CardTranslationPatch) []FoldedCard {
+	if len(patches) == 0 {
+		return nil
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	byID := make(map[string]CardTranslationPatch, len(patches))
+	for _, p := range patches {
+		byID[p.ID] = p
+	}
+	var updated []FoldedCard
+	for _, card := range a.cards {
+		if p, ok := byID[card.ID]; ok {
+			card.TitleZh = p.TitleZh
+			card.SnippetZh = p.SnippetZh
+			card.TranslatedBy = p.TranslatedBy
+			updated = append(updated, *card)
+		}
+	}
+	return updated
+}
+
 func sortCards(cards []FoldedCard, sortBy string) {
 	sort.Slice(cards, func(i, j int) bool {
 		switch sortBy {
@@ -517,6 +697,10 @@ func computeCardScore(c *FoldedCard, kw string, terms []string, altKws []string,
 		switch {
 		case hitTitle:
 			score += 65.0
+			// Extra boost when query is a specific JAV / DLsite code and appears in title
+			if reQueryJAVCode.MatchString(kw) || reQueryDLsiteCode.MatchString(kw) {
+				score += 25.0
+			}
 		case hitSnip:
 			score += 35.0
 		default:
@@ -539,7 +723,7 @@ func computeCardScore(c *FoldedCard, kw string, terms []string, altKws []string,
 		}
 	}
 	if len(c.Images) > 0 {
-		score += 2.0
+		score += 3.0
 	}
 	if c.Seeders > 0 {
 		score += math.Min(28.0, math.Log1p(float64(c.Seeders))*5.0)

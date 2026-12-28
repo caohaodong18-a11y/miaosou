@@ -128,34 +128,37 @@ func NeedsChineseTranslation(title, snippet string) bool {
 	return lang != "zh"
 }
 
-// Curated resource-community glossary for free fallback (prevents awkward literal translations).
+// Curated resource-community glossary for free fallback (focused on cracks, adult games & adult media).
 var zhGlossaryByLang = map[string]map[string]string{
 	"en": {
 		"破解版": "cracked", "破解": "crack", "学习版": "repack", "免安装": "portable",
-		"去广告": "mod apk", "解锁版": "unlocked mod", "安卓": "android", "软件": "software",
+		"绿色版": "portable", "直装版": "pre-activated", "激活工具": "activator", "注册机": "keygen",
+		"去广告": "mod apk", "解锁版": "pro unlocked mod", "安卓": "android", "软件": "software",
 		"单机游戏": "pc game", "主机游戏": "console game", "汉化": "chinese", "补丁": "patch",
 		"无修正": "uncensored", "无码": "uncensored", "里番": "hentai", "同人志": "doujinshi",
-		"本子": "doujinshi", "黄油": "eroge", "韩漫": "manhwa 18+", "写真": "gravure",
-		"福利": "nsfw", "步兵": "uncensored", "中文字幕": "chinese sub", "磁力": "magnet",
+		"本子": "doujinshi", "黄油": "eroge", "绅士游戏": "adult game", "拔作": "nukige",
+		"小黄油": "h-game", "同人游戏": "doujin game", "韩漫": "pornhwa", "写真": "gravure",
+		"福利姬": "cosplay nsfw", "福利": "nsfw", "步兵": "uncensored", "中文字幕": "chinese sub", "磁力": "magnet",
 	},
 	"ja": {
 		"破解版": "クラック", "破解": "クラック", "安卓": "Android", "软件": "ソフト",
 		"单机游戏": "PCゲーム", "无修正": "無修正", "无码": "無修正", "里番": "エロアニメ",
-		"同人志": "同人誌", "本子": "同人誌", "黄油": "エロゲ", "韩漫": "韓国エロ漫画",
+		"同人志": "同人誌", "本子": "同人誌", "黄油": "エロゲ", "绅士游戏": "エロゲ",
+		"同人游戏": "同人ゲーム", "拔作": "抜きゲー", "韩漫": "韓国エロ漫画",
 		"写真": "グラビア", "步兵": "無修正", "中文字幕": "中国語字幕",
 	},
 	"ru": {
-		"破解版": "взлом", "破解": "кряк", "学习版": "репак", "去广告": "мод apk",
-		"安卓": "андроид", "软件": "программы", "单机游戏": "игры пк", "游戏": "игры",
-		"无修正": "без цензуры", "里番": "хентай", "同人志": "додзинси", "黄油": "хентай игры",
+		"破解版": "взлом", "破解": "кряк", "学习版": "репак", "绿色版": "portable",
+		"去广告": "мод apk", "解锁版": "pro мод", "安卓": "андроид", "软件": "программы",
+		"单机游戏": "игры пк", "游戏": "игры", "无修正": "без цензуры", "里番": "хентай",
+		"同人志": "додзинси", "黄油": "хентай игры", "绅士游戏": "игры 18+",
 	},
 }
 
 // Terms protected from mangling during free fallback translation.
-var reProtectedTerm = regexp.MustCompile(`(?i)\b(FitGirl|DODI|ElAmigos|RUNE|TENOKE|EMPRESS|SKIDROW|CODEX|ReVanced|Magisk|LSPosed|PikPak|GitHub|NSP|XCI|NSZ|FPKG|PKG|APK|IPA|Mod|Repack|Portable|Crack|Patch|Keygen|Uncensored|Hentai|Doujinshi|Galgame|Eroge|F95zone|JAV|FC2-PPV-\d+|[A-Z]{2,6}-\d{3,5}|v\d+(?:\.\d+){1,3}|4K|2160p|1080p|720p|HEVC|x265|x264|HDR|FLAC)\b`)
+var reProtectedTerm = regexp.MustCompile(`(?i)\b(FitGirl|DODI|ElAmigos|RUNE|TENOKE|EMPRESS|SKIDROW|CODEX|ReVanced|Magisk|LSPosed|PikPak|GitHub|NSP|XCI|NSZ|FPKG|PKG|APK|XAPK|IPA|Mod|Repack|Portable|Pre-?Activated|Crack|Patch|Keygen|Uncensored|Hentai|Doujinshi|Galgame|Eroge|Nukige|RPGM|Ren'?Py|F95zone|DLsite|JAV|FC2-PPV-\d+|(?:RJ|VJ|BJ)\d{6,8}|[A-Z]{2,6}-\d{3,5}|v\d+(?:\.\d+){1,3}|4K|2160p|1080p|720p|HEVC|x265|x264|HDR|FLAC)\b`)
 
 // TranslateQuery translates a search keyword into each requested target language ("en", "ja", "ru").
-// Returns map[lang]translatedQuery (only non-empty entries that differ from original).
 func TranslateQuery(ctx context.Context, client *http.Client, cfg TranslatorConfig, kw string, langs []string) map[string]string {
 	langs = NormalizeSearchLangs(langs)
 	kw = strings.TrimSpace(kw)
@@ -164,6 +167,13 @@ func TranslateQuery(ctx context.Context, client *http.Client, cfg TranslatorConf
 	}
 	mode := cfg.effectiveMode()
 	if mode == "off" {
+		return nil
+	}
+	// Pure JAV / DLsite codes don't need translation — they are universal identifiers across languages!
+	if reQueryJAVCode.MatchString(kw) && !hasCJK(kw) {
+		return nil
+	}
+	if reQueryDLsiteCode.MatchString(kw) && !hasCJK(kw) {
 		return nil
 	}
 
@@ -191,7 +201,6 @@ func TranslateQuery(ctx context.Context, client *http.Client, cfg TranslatorConf
 		}
 	}
 
-	// Clean up & drop identical echoes
 	cleaned := make(map[string]string, len(result))
 	for _, lang := range langs {
 		val := strings.TrimSpace(result[lang])
@@ -209,6 +218,197 @@ func TranslateQuery(ctx context.Context, client *http.Client, cfg TranslatorConf
 		transCacheMu.Unlock()
 	}
 	return cleaned
+}
+
+// ApplyCachedCardTranslations synchronously populates TitleZh/SnippetZh for cards already in cache
+// (0 ms, zero network I/O) and returns the subset of cards that still need async translation.
+func ApplyCachedCardTranslations(cfg TranslatorConfig, cards []FoldedCard) ([]FoldedCard, []FoldedCard) {
+	if len(cards) == 0 || cfg.effectiveMode() == "off" {
+		return cards, nil
+	}
+	mode := cfg.effectiveMode()
+	out := make([]FoldedCard, len(cards))
+	copy(out, cards)
+	var need []FoldedCard
+
+	transCacheMu.RLock()
+	for i := range out {
+		if out[i].TitleZh != "" || !NeedsChineseTranslation(out[i].Title, out[i].Snippet) {
+			continue
+		}
+		ck := cardCacheKey(mode, cfg.Model, out[i].Title, out[i].Snippet)
+		if cached, ok := cardTransCache[ck]; ok {
+			out[i].TitleZh = cached.TitleZh
+			out[i].SnippetZh = cached.SnippetZh
+			out[i].TranslatedBy = cached.TranslatedBy
+		} else {
+			need = append(need, out[i])
+		}
+	}
+	transCacheMu.RUnlock()
+	return out, need
+}
+
+// AsyncMicroBatchTranslator decouples card streaming from translation latency.
+// Incoming foreign cards are coalesced across all concurrent sources into micro-batches
+// (up to 16 cards or 220ms window), cutting translation API calls by ~80% while letting
+// original cards hit the user's screen in <300ms.
+type AsyncMicroBatchTranslator struct {
+	ctx       context.Context
+	cancel    context.CancelFunc
+	client    *http.Client
+	cfg       TranslatorConfig
+	onPatches func(patches []CardTranslationPatch, updatedCards []FoldedCard)
+
+	ch       chan FoldedCard
+	done     chan struct{}
+	closeMu  sync.Mutex
+	closed   bool
+	seenOnce map[string]struct{}
+	seenMu   sync.Mutex
+}
+
+// NewAsyncMicroBatchTranslator spawns a single background micro-batch worker.
+func NewAsyncMicroBatchTranslator(
+	ctx context.Context,
+	client *http.Client,
+	cfg TranslatorConfig,
+	onPatches func(patches []CardTranslationPatch, updatedCards []FoldedCard),
+) *AsyncMicroBatchTranslator {
+	subCtx, cancel := context.WithCancel(ctx)
+	t := &AsyncMicroBatchTranslator{
+		ctx:       subCtx,
+		cancel:    cancel,
+		client:    client,
+		cfg:       cfg,
+		onPatches: onPatches,
+		ch:        make(chan FoldedCard, 128),
+		done:      make(chan struct{}),
+		seenOnce:  make(map[string]struct{}, 64),
+	}
+	go t.loop()
+	return t
+}
+
+// Submit queues foreign cards without blocking the caller.
+func (t *AsyncMicroBatchTranslator) Submit(cards []FoldedCard) {
+	if t == nil || len(cards) == 0 {
+		return
+	}
+	t.closeMu.Lock()
+	if t.closed {
+		t.closeMu.Unlock()
+		return
+	}
+	t.closeMu.Unlock()
+
+	for _, c := range cards {
+		if c.TitleZh != "" || !NeedsChineseTranslation(c.Title, c.Snippet) {
+			continue
+		}
+		t.seenMu.Lock()
+		if _, dup := t.seenOnce[c.ID]; dup {
+			t.seenMu.Unlock()
+			continue
+		}
+		t.seenOnce[c.ID] = struct{}{}
+		t.seenMu.Unlock()
+
+		select {
+		case t.ch <- c:
+		case <-t.ctx.Done():
+			return
+		default:
+			// Queue saturated; drop gracefully rather than stalling SSE streaming
+		}
+	}
+}
+
+// CloseAndWait flushes all queued cards and waits up to 2.5s for final translations,
+// then cancels any lingering translation HTTP calls so no callback can ever fire after return.
+func (t *AsyncMicroBatchTranslator) CloseAndWait() {
+	if t == nil {
+		return
+	}
+	t.closeMu.Lock()
+	if !t.closed {
+		t.closed = true
+		close(t.ch)
+	}
+	t.closeMu.Unlock()
+
+	timer := time.NewTimer(2500 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-t.done:
+	case <-timer.C:
+		t.cancel()
+	case <-t.ctx.Done():
+	}
+}
+
+func (t *AsyncMicroBatchTranslator) loop() {
+	defer close(t.done)
+	const maxBatch = 16
+	const flushWindow = 220 * time.Millisecond
+
+	buf := make([]FoldedCard, 0, maxBatch)
+	var timer *time.Timer
+	var timerC <-chan time.Time
+
+	flush := func() {
+		if timer != nil {
+			timer.Stop()
+			timer = nil
+			timerC = nil
+		}
+		if len(buf) == 0 || t.ctx.Err() != nil {
+			buf = buf[:0]
+			return
+		}
+		batch := make([]FoldedCard, len(buf))
+		copy(batch, buf)
+		buf = buf[:0]
+
+		translated := TranslateCards(t.ctx, t.client, t.cfg, batch)
+		var patches []CardTranslationPatch
+		var updated []FoldedCard
+		for _, c := range translated {
+			if c.TitleZh != "" {
+				patches = append(patches, CardTranslationPatch{
+					ID:           c.ID,
+					TitleZh:      c.TitleZh,
+					SnippetZh:    c.SnippetZh,
+					TranslatedBy: c.TranslatedBy,
+				})
+				updated = append(updated, c)
+			}
+		}
+		if len(patches) > 0 && t.onPatches != nil {
+			t.onPatches(patches, updated)
+		}
+	}
+
+	for {
+		select {
+		case <-t.ctx.Done():
+			return
+		case card, ok := <-t.ch:
+			if !ok {
+				flush()
+				return
+			}
+			buf = append(buf, card)
+			if len(buf) >= maxBatch {
+				flush()
+			} else if timer == nil {
+				timer = time.NewTimer(flushWindow)
+				timerC = timer.C
+			}
+		case <-timerC:
+			flush()
+		}
+	}
 }
 
 type pendingCardTrans struct {
@@ -259,8 +459,7 @@ func TranslateCards(ctx context.Context, client *http.Client, cfg TranslatorConf
 		return out
 	}
 
-	// Process in batches of up to 12 cards for low latency and high prompt fidelity
-	const batchSize = 12
+	const batchSize = 8
 	for start := 0; start < len(pending); start += batchSize {
 		end := start + batchSize
 		if end > len(pending) {
@@ -434,8 +633,8 @@ func stripMarkdownJSONFence(s string) string {
 
 func translateQueryLLM(ctx context.Context, client *http.Client, cfg TranslatorConfig, kw string, langs []string) (map[string]string, error) {
 	langList := strings.Join(langs, ", ")
-	sys := "你是精通全球软件破解、PC/Switch游戏、二次元、同人、里番与成人资源社区的搜索关键词本地化专家。" +
-		"请把用户的搜索词转换成外网 Telegram 频道和资源站真正在用的地道搜索词（如：老头环→Elden Ring/エルデンリング，破解软件→cracked software/взлом，无修正→uncensored/無修正）。" +
+	sys := "你是精通全球软件破解、PC/Switch游戏、二次元、同人、黄油、里番与成人资源社区的搜索关键词本地化专家。" +
+		"请把用户的搜索词转换成外网 Telegram 频道和资源站真正在用的地道搜索词（如：老头环→Elden Ring/エルデンリング，破解软件→cracked software/взлом，黄油→eroge/エロゲ，无修正→uncensored/無修正）。" +
 		"只输出一个合法 JSON 对象，key 严格为目标语言代码，value 为简洁精准的搜索词，不要任何额外解释。"
 	user := fmt.Sprintf("目标语言: [%s]\n原搜索词: %s", langList, kw)
 
@@ -445,7 +644,6 @@ func translateQueryLLM(ctx context.Context, client *http.Client, cfg TranslatorC
 	}
 	var res map[string]string
 	if err := json.Unmarshal([]byte(content), &res); err != nil {
-		// Try locating first '{' ... last '}'
 		if l, r := strings.IndexByte(content, '{'), strings.LastIndexByte(content, '}'); l >= 0 && r > l {
 			if err2 := json.Unmarshal([]byte(content[l:r+1]), &res); err2 == nil {
 				return res, nil
@@ -457,9 +655,9 @@ func translateQueryLLM(ctx context.Context, client *http.Client, cfg TranslatorC
 }
 
 func translateCardsLLM(ctx context.Context, client *http.Client, cfg TranslatorConfig, batch []llmCardItem) ([]llmCardItem, error) {
-	sys := "你是资深中文资源社区本地化编辑，擅长把外文软件、游戏、影视、二次元与成人资源帖自然流畅地译成地道简体中文，绝不使用僵硬机翻腔。\n" +
+	sys := "你是资深中文资源社区本地化编辑，擅长把外文软件、破解工具、游戏、黄油、影视、二次元与成人资源帖自然流畅地译成地道简体中文，绝不使用僵硬机翻腔。\n" +
 		"规则：\n" +
-		"1. 严格保留软件名、版本号(v1.2.3)、破解/压制组名(FitGirl/DODI/RUNE/ReVanced)、格式后缀(NSP/XCI/APK/IPA/FPKG/HEVC/4K)、番号(FC2-PPV/SSIS等)原样不乱翻；\n" +
+		"1. 严格保留软件名、版本号(v1.2.3)、破解/压制组名(FitGirl/DODI/RUNE/ReVanced)、引擎名(RPGM/Ren'Py/Unity)、格式后缀(NSP/XCI/APK/IPA/FPKG/HEVC/4K)、DLsite编号(RJ/VJ)与番号(FC2-PPV/SSIS等)原样不乱翻；\n" +
 		"2. 标题(t)译成简练清晰的中文资源标题，摘要(s)译成自然通顺的中文简介（原 s 为空则输出空字符串）；\n" +
 		"3. 严格返回与输入等长的 JSON 数组 `[{\"i\":0,\"t\":\"...\",\"s\":\"...\"}]`，禁止输出多余解释。"
 	payload, _ := json.Marshal(batch)
@@ -499,7 +697,6 @@ func translateQueryFree(ctx context.Context, client *http.Client, kw string, lan
 		wg.Add(1)
 		go func(target string) {
 			defer wg.Done()
-			// Apply community glossary substitutions first for idiomatic terms
 			pre := kw
 			if gmap, ok := zhGlossaryByLang[target]; ok {
 				for zhTerm, foreignTerm := range gmap {
@@ -509,7 +706,6 @@ func translateQueryFree(ctx context.Context, client *http.Client, kw string, lan
 				}
 			}
 			pre = strings.Join(strings.Fields(pre), " ")
-			// Only skip remote translation if ALL CJK characters were already converted by glossary
 			if !hasCJK(pre) && target == "en" {
 				mu.Lock()
 				out[target] = pre
@@ -550,82 +746,206 @@ func restoreTerms(text string, tokens map[string]string) string {
 }
 
 func translateCardsFree(ctx context.Context, client *http.Client, items []rawTitleSnippet) []llmCardItem {
-	const sep = "\n§§§\n"
-	var lines []string
-	tokenMaps := make([]map[string]string, 0, len(items)*2)
-
-	for _, it := range items {
-		pt, tm := protectTerms(it.title)
-		lines = append(lines, pt)
-		tokenMaps = append(tokenMaps, tm)
-
-		if it.snippet != "" {
-			ps, sm := protectTerms(it.snippet)
-			lines = append(lines, ps)
-			tokenMaps = append(tokenMaps, sm)
-		} else {
-			lines = append(lines, "")
-			tokenMaps = append(tokenMaps, nil)
-		}
-	}
-
-	joined := strings.Join(lines, sep)
-	translated, err := freeTranslateWithFallback(ctx, client, joined, "auto", "zh-CN")
-	if err != nil || strings.TrimSpace(translated) == "" {
+	if len(items) == 0 {
 		return nil
 	}
+	// Group by detected source language ("en" / "ja" / "ru") and skip already-Chinese snippets
+	// so Google GTX never misclassifies mixed CJK metadata as "zh-CN" under sl=auto!
+	type slot struct {
+		itemIdx int
+		isSnip  bool
+		text    string
+		tokens  map[string]string
+	}
+	buckets := make(map[string][]slot, 3)
+	for i, it := range items {
+		if NeedsChineseTranslation(it.title, "") {
+			lang := DetectTextLang(it.title)
+			if lang == "zh" {
+				lang = "en"
+			}
+			pt, tm := protectTerms(it.title)
+			buckets[lang] = append(buckets[lang], slot{itemIdx: i, isSnip: false, text: pt, tokens: tm})
+		}
+		if it.snippet != "" && NeedsChineseTranslation(it.snippet, "") {
+			lang := DetectTextLang(it.snippet)
+			if lang == "zh" {
+				lang = "en"
+			}
+			ps, sm := protectTerms(it.snippet)
+			buckets[lang] = append(buckets[lang], slot{itemIdx: i, isSnip: true, text: ps, tokens: sm})
+		}
+	}
 
-	parts := strings.Split(translated, "§§§")
+	results := make([]llmCardItem, len(items))
+	for i := range results {
+		results[i].I = i
+	}
+
+	const sep = "\n§§§\n"
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for lang, slots := range buckets {
+		if len(slots) == 0 {
+			continue
+		}
+		wg.Add(1)
+		go func(srcLang string, group []slot) {
+			defer wg.Done()
+			lines := make([]string, len(group))
+			for idx, s := range group {
+				lines[idx] = s.text
+			}
+			translated, err := freeTranslateWithFallback(ctx, client, strings.Join(lines, sep), srcLang, "zh-CN")
+			if err != nil || strings.TrimSpace(translated) == "" {
+				return
+			}
+			parts := strings.Split(translated, "§§§")
+			mu.Lock()
+			for idx, s := range group {
+				if idx >= len(parts) {
+					break
+				}
+				val := strings.TrimSpace(restoreTerms(parts[idx], s.tokens))
+				if val == "" {
+					continue
+				}
+				if s.isSnip {
+					results[s.itemIdx].S = val
+				} else {
+					results[s.itemIdx].T = val
+				}
+			}
+			mu.Unlock()
+		}(lang, slots)
+	}
+	wg.Wait()
+
 	out := make([]llmCardItem, 0, len(items))
-	for i := range items {
-		tIdx := i * 2
-		sIdx := i*2 + 1
-		if tIdx >= len(parts) {
-			break
-		}
-		tZh := strings.TrimSpace(restoreTerms(parts[tIdx], tokenMaps[tIdx]))
-		sZh := ""
-		if sIdx < len(parts) && items[i].snippet != "" {
-			sZh = strings.TrimSpace(restoreTerms(parts[sIdx], tokenMaps[sIdx]))
-		}
-		if tZh != "" {
-			out = append(out, llmCardItem{I: i, T: tZh, S: sZh})
+	for _, r := range results {
+		if r.T != "" {
+			out = append(out, r)
 		}
 	}
 	return out
 }
 
-func freeTranslateWithFallback(ctx context.Context, client *http.Client, text, sl, tl string) (string, error) {
-	if res, err := googleGTXTranslate(ctx, client, text, sl, tl); err == nil && strings.TrimSpace(res) != "" {
-		return res, nil
+var (
+	freeCooldownMu sync.Mutex
+	freeCooldown   = make(map[string]time.Time)
+)
+
+func isEndpointCoolingDown(name string) bool {
+	freeCooldownMu.Lock()
+	defer freeCooldownMu.Unlock()
+	if until, ok := freeCooldown[name]; ok && time.Now().Before(until) {
+		return true
 	}
-	src := sl
-	if src == "auto" {
-		src = DetectTextLang(text)
-		if src == "zh" {
-			src = "zh-CN"
-		}
-	}
-	return myMemoryTranslate(ctx, client, text, src, tl)
+	return false
 }
 
-func myMemoryTranslate(ctx context.Context, client *http.Client, text, sl, tl string) (string, error) {
-	reqCtx, cancel := context.WithTimeout(ctx, 7*time.Second)
+func markEndpointCooldown(name string, d time.Duration) {
+	freeCooldownMu.Lock()
+	defer freeCooldownMu.Unlock()
+	freeCooldown[name] = time.Now().Add(d)
+}
+
+func freeTranslateWithFallback(ctx context.Context, client *http.Client, text, sl, tl string) (string, error) {
+	if !isEndpointCoolingDown("clients5") {
+		res, status, err := clients5Translate(ctx, client, text, sl, tl)
+		if err == nil && strings.TrimSpace(res) != "" {
+			return res, nil
+		}
+		if status == http.StatusTooManyRequests {
+			markEndpointCooldown("clients5", 60*time.Second)
+		}
+	}
+	if !isEndpointCoolingDown("gtx") {
+		res, status, err := googleGTXTranslate(ctx, client, text, sl, tl)
+		if err == nil && strings.TrimSpace(res) != "" {
+			return res, nil
+		}
+		if status == http.StatusTooManyRequests {
+			markEndpointCooldown("gtx", 60*time.Second)
+		}
+	}
+	if !isEndpointCoolingDown("mymemory") {
+		src := sl
+		if src == "auto" {
+			src = DetectTextLang(text)
+			if src == "zh" {
+				src = "zh-CN"
+			}
+		}
+		res, status, err := myMemoryTranslate(ctx, client, text, src, tl)
+		if err == nil && strings.TrimSpace(res) != "" {
+			return res, nil
+		}
+		if status == http.StatusTooManyRequests {
+			markEndpointCooldown("mymemory", 60*time.Second)
+		}
+	}
+	return "", fmt.Errorf("all free translation endpoints rate-limited")
+}
+
+func clients5Translate(ctx context.Context, client *http.Client, text, sl, tl string) (string, int, error) {
+	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	endpoint := fmt.Sprintf("https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=%s&tl=%s",
+		url.QueryEscape(sl), url.QueryEscape(tl))
+	form := url.Values{}
+	form.Set("q", text)
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", 0, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("User-Agent", DefaultUserAgent)
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", 0, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", resp.StatusCode, fmt.Errorf("clients5 status %d", resp.StatusCode)
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return "", resp.StatusCode, err
+	}
+	// Response is either ["translated"] or [["translated","en"]]
+	var strArr []string
+	if err := json.Unmarshal(raw, &strArr); err == nil && len(strArr) > 0 {
+		return strings.Join(strArr, "\n"), resp.StatusCode, nil
+	}
+	var nested [][]any
+	if err := json.Unmarshal(raw, &nested); err == nil && len(nested) > 0 && len(nested[0]) > 0 {
+		if s, ok := nested[0][0].(string); ok {
+			return s, resp.StatusCode, nil
+		}
+	}
+	return "", resp.StatusCode, fmt.Errorf("clients5 parse error")
+}
+
+func myMemoryTranslate(ctx context.Context, client *http.Client, text, sl, tl string) (string, int, error) {
+	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	u := fmt.Sprintf("https://api.mymemory.translated.net/get?q=%s&langpair=%s|%s",
 		url.QueryEscape(truncateRunes(text, 480)), url.QueryEscape(sl), url.QueryEscape(tl))
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, u, nil)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	req.Header.Set("User-Agent", DefaultUserAgent)
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("mymemory status %d", resp.StatusCode)
+		return "", resp.StatusCode, fmt.Errorf("mymemory status %d", resp.StatusCode)
 	}
 	var parsed struct {
 		ResponseData struct {
@@ -633,44 +953,46 @@ func myMemoryTranslate(ctx context.Context, client *http.Client, text, sl, tl st
 		} `json:"responseData"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 512<<10)).Decode(&parsed); err != nil {
-		return "", err
+		return "", resp.StatusCode, err
 	}
-	return strings.TrimSpace(parsed.ResponseData.TranslatedText), nil
+	return strings.TrimSpace(parsed.ResponseData.TranslatedText), resp.StatusCode, nil
 }
 
-func googleGTXTranslate(ctx context.Context, client *http.Client, text, sl, tl string) (string, error) {
-	reqCtx, cancel := context.WithTimeout(ctx, 7*time.Second)
+func googleGTXTranslate(ctx context.Context, client *http.Client, text, sl, tl string) (string, int, error) {
+	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	u := fmt.Sprintf("https://translate.googleapis.com/translate_a/single?client=gtx&sl=%s&tl=%s&dt=t&q=%s",
-		url.QueryEscape(sl), url.QueryEscape(tl), url.QueryEscape(text))
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, u, nil)
+	endpoint := fmt.Sprintf("https://translate.googleapis.com/translate_a/single?client=gtx&sl=%s&tl=%s&dt=t",
+		url.QueryEscape(sl), url.QueryEscape(tl))
+	form := url.Values{}
+	form.Set("q", text)
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", DefaultUserAgent)
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("gtx status %d", resp.StatusCode)
+		return "", resp.StatusCode, fmt.Errorf("gtx status %d", resp.StatusCode)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return "", err
+		return "", resp.StatusCode, err
 	}
 
-	// Response format: [[[ "translated segment", "source segment", ...], ...], ...]
 	var outer []any
 	if err := json.Unmarshal(raw, &outer); err != nil || len(outer) == 0 {
-		return "", fmt.Errorf("gtx parse error")
+		return "", resp.StatusCode, fmt.Errorf("gtx parse error")
 	}
 	segs, ok := outer[0].([]any)
 	if !ok {
-		return "", fmt.Errorf("gtx segments missing")
+		return "", resp.StatusCode, fmt.Errorf("gtx segments missing")
 	}
 	var sb strings.Builder
 	for _, seg := range segs {
@@ -682,5 +1004,5 @@ func googleGTXTranslate(ctx context.Context, client *http.Client, text, sl, tl s
 			sb.WriteString(piece)
 		}
 	}
-	return sb.String(), nil
+	return sb.String(), resp.StatusCode, nil
 }

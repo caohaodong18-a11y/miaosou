@@ -13,6 +13,7 @@ import io.miaosou.app.data.RpcPushPayload
 import io.miaosou.app.data.SearchCategory
 import io.miaosou.app.data.SearchMode
 import io.miaosou.app.data.SortOrder
+import io.miaosou.app.data.SourceStatInfo
 import io.miaosou.app.data.StreamEvent
 import io.miaosou.app.data.StreamRequestPayload
 import io.miaosou.app.data.TranslateTestRequest
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
 private data class DigSession(
     val page: Int = 0,
@@ -35,16 +37,21 @@ private data class DigSession(
     val cardMap: LinkedHashMap<String, FoldedCard> = LinkedHashMap(),
     val hasMore: Boolean = true,
     val totalSkipped: Int = 0,
+    val translatedQueries: Map<String, String> = emptyMap(),
+    val sourceStats: List<SourceStatInfo> = emptyList(),
+    val doneInfo: DoneEventData? = null,
 )
 
 data class SearchUiState(
     val query: String = "",
-    val mode: SearchMode = SearchMode.TELEGRAM,
+    val mode: SearchMode = SearchMode.ALL,
     val category: SearchCategory = SearchCategory.ALL,
     val adultMode: AdultMode = AdultMode.OFF,
     val sortOrder: SortOrder = SortOrder.RELEVANCE,
     val selectedCloudFilter: String = "all",
     val selectedLangFilter: String = "all",
+    val selectedSiteFilter: String = "all",
+    val onlyWithSeeders: Boolean = false,
     val isSearching: Boolean = false,
     val isDiggingMore: Boolean = false,
     val currentPage: Int = 0,
@@ -53,6 +60,7 @@ data class SearchUiState(
     val progress: ProgressEventData? = null,
     val doneInfo: DoneEventData? = null,
     val translatedQueries: Map<String, String> = emptyMap(),
+    val sourceStats: List<SourceStatInfo> = emptyList(),
     val cards: List<FoldedCard> = emptyList(),
     val errorMessage: String? = null,
 )
@@ -76,9 +84,12 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
-    // Per-session cursor & seen memory keyed by (keyword, mode, adultMode)
-    private val sessions = HashMap<String, DigSession>()
+    // Bounded LRU session cache keyed by (keyword, mode, category, adultMode, langs)
+    private val sessions = object : LinkedHashMap<String, DigSession>(24, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, DigSession>?): Boolean = size > 32
+    }
     private var searchJob: Job? = null
+    private val searchTokenGen = AtomicLong(0L)
 
     init {
         bootEngineIfNeeded()
@@ -104,21 +115,16 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
 
     private fun hydratePresetsIfNeeded() {
         val curState = store.state.value
-        val needsV5Refresh = curState.schemaVersion < 5 || curState.channels.size < 300
-        if (!needsV5Refresh) return
+        val needsV6Refresh = curState.schemaVersion < 6 || curState.channels.size < 350
+        if (!needsV6Refresh) return
         viewModelScope.launch {
             apiClient.fetchEnginePresets(activeBaseUrl()).onSuccess { presets ->
-                if (curState.schemaVersion < 5 && presets.isNotEmpty()) {
+                if (presets.isNotEmpty()) {
                     val presetKeys = presets.map { it.username.lowercase() }.toSet()
-                    val customKept = curState.channels.filter { !presetKeys.contains(it.username.lowercase()) && it.category != "media" }
+                    val customKept = curState.channels.filter { !presetKeys.contains(it.username.lowercase()) }
                     val merged = presets + customKept
-                    store.mutate { s -> s.copy(schemaVersion = 5, channels = merged) }
-                    showToast("已升级至 v1.5 超广度活源库（共 ${merged.size} 个实测活源）")
-                } else {
-                    val added = store.mergeSubscribedChannels(presets)
-                    if (added > 0) {
-                        showToast("已自动加载 $added 个实测活跃公开频道")
-                    }
+                    store.mutate { s -> s.copy(schemaVersion = 6, channels = merged) }
+                    showToast("已升级至 v2.0 精洗活源库（共 ${merged.size} 源，含成人 5 细分与双栖破解源）")
                 }
             }
         }
@@ -146,10 +152,16 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setMode(mode: SearchMode) {
-        _searchUi.update { it.copy(mode = mode, selectedCloudFilter = "all", selectedLangFilter = "all") }
-        if (_searchUi.value.query.isNotBlank()) {
-            executeSearch(forceReset = false)
+        if (_searchUi.value.mode == mode) return
+        _searchUi.update {
+            it.copy(
+                mode = mode,
+                selectedCloudFilter = "all",
+                selectedLangFilter = "all",
+                selectedSiteFilter = "all",
+            )
         }
+        restoreOrSearchCurrent()
     }
 
     fun setCategory(category: SearchCategory) {
@@ -158,19 +170,59 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
         } else {
             _searchUi.value.adultMode
         }
-        _searchUi.update { it.copy(category = category, adultMode = nextAdult) }
-        if (_searchUi.value.query.isNotBlank()) {
-            executeSearch(forceReset = false)
+        _searchUi.update {
+            it.copy(
+                category = category,
+                adultMode = nextAdult,
+                selectedSiteFilter = "all",
+            )
         }
+        restoreOrSearchCurrent()
     }
 
     fun setAdultMode(mode: AdultMode) {
         val curCat = _searchUi.value.category
         val nextCat = if (mode == AdultMode.OFF && curCat.isAdultOnly) SearchCategory.ALL else curCat
-        _searchUi.update { it.copy(adultMode = mode, category = nextCat) }
+        _searchUi.update {
+            it.copy(
+                adultMode = mode,
+                category = nextCat,
+                selectedSiteFilter = "all",
+            )
+        }
         showToast(mode.shortHint)
-        if (_searchUi.value.query.isNotBlank()) {
-            executeSearch(forceReset = false)
+        restoreOrSearchCurrent()
+    }
+
+    /**
+     * When switching mode/category/adult toggle, immediately restore cached cards in 0ms
+     * if already searched in this session (never accidentally triggering a Page 2 dig!).
+     */
+    private fun restoreOrSearchCurrent() {
+        val ui = _searchUi.value
+        val kw = ui.query.trim()
+        if (kw.isEmpty()) return
+        val key = sessionKey(kw, ui.mode, ui.category, ui.adultMode, store.state.value.searchLanguages)
+        val cached = sessions[key]
+        if (cached != null && cached.cardMap.isNotEmpty()) {
+            searchJob?.cancel()
+            val sorted = applySort(cached.cardMap.values.toList(), ui.sortOrder)
+            _searchUi.update {
+                it.copy(
+                    isSearching = false,
+                    isDiggingMore = false,
+                    currentPage = cached.page,
+                    hasMore = cached.hasMore,
+                    totalSkippedSeen = cached.totalSkipped,
+                    translatedQueries = cached.translatedQueries,
+                    sourceStats = cached.sourceStats,
+                    doneInfo = cached.doneInfo,
+                    cards = sorted,
+                    errorMessage = null,
+                )
+            }
+        } else {
+            runSearchPage(kw = kw, appendToExisting = false, bypassCache = false)
         }
     }
 
@@ -225,6 +277,21 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
         _searchUi.update { it.copy(selectedLangFilter = lang) }
     }
 
+    fun setSiteFilter(site: String) {
+        _searchUi.update { ui ->
+            ui.copy(selectedSiteFilter = if (ui.selectedSiteFilter == site) "all" else site)
+        }
+    }
+
+    fun toggleOnlyWithSeeders() {
+        _searchUi.update { it.copy(onlyWithSeeders = !it.onlyWithSeeders) }
+    }
+
+    fun saveBookmarkToFolder(card: FoldedCard, folder: String) {
+        store.saveBookmarkToFolder(card, folder)
+        showToast("已收藏到「$folder」")
+    }
+
     fun toggleSearchLanguage(code: String) {
         val c = code.lowercase()
         store.mutate { s ->
@@ -237,8 +304,8 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
         }
         val active = store.state.value.searchLanguages
         showToast(
-            if (active.isEmpty()) "已切回仅中文原词检索"
-            else "已联动多语种检索：${active.joinToString(" / ") { it.uppercase() }}（含全网发现）",
+            if (active.isEmpty()) "已切回仅原词检索"
+            else "已联动多语种扩词：${active.joinToString(" / ") { it.uppercase() }}",
         )
     }
 
@@ -296,14 +363,14 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * Executes a search. If the same (keyword, mode, adultMode) was already searched in this session
-     * and [forceReset] is false, it automatically digs the next historical page excluding already-seen cards.
+     * Executes a search. If the exact same query was already searched and [forceReset] is false,
+     * tapping Search again digs the next historical page excluding already-seen cards.
      */
     fun executeSearch(overrideQuery: String? = null, forceReset: Boolean = false) {
         val kw = (overrideQuery ?: _searchUi.value.query).trim()
         if (kw.isEmpty()) return
         if (overrideQuery != null) {
-            _searchUi.update { it.copy(query = kw) }
+            _searchUi.update { it.copy(query = kw, selectedSiteFilter = "all") }
         }
 
         val currentUi = _searchUi.value
@@ -315,28 +382,27 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
 
         val existing = sessions[key]
         if (existing != null && existing.page >= 1 && !forceReset) {
-            // Re-searching same keyword -> skip seen and dig deeper!
-            runSearchPage(kw = kw, appendToExisting = true)
+            runSearchPage(kw = kw, appendToExisting = true, bypassCache = false)
         } else {
-            runSearchPage(kw = kw, appendToExisting = false)
+            runSearchPage(kw = kw, appendToExisting = false, bypassCache = forceReset)
         }
     }
 
     fun digMore() {
         val kw = _searchUi.value.query.trim()
         if (kw.isEmpty() || _searchUi.value.isSearching) return
-        runSearchPage(kw = kw, appendToExisting = true)
+        runSearchPage(kw = kw, appendToExisting = true, bypassCache = false)
     }
 
-    fun resetCurrentKeyword() {
+    fun resetCurrentKeyword(bypassCache: Boolean = true) {
         val ui = _searchUi.value
         if (ui.query.isBlank()) return
         sessions.remove(sessionKey(ui.query, ui.mode, ui.category, ui.adultMode, store.state.value.searchLanguages))
-        showToast("已重置游标，回到最新第 1 页")
-        runSearchPage(kw = ui.query.trim(), appendToExisting = false)
+        showToast(if (bypassCache) "已跳过缓存，正在抓取最新实时源…" else "已重置游标，回到最新第 1 页")
+        runSearchPage(kw = ui.query.trim(), appendToExisting = false, bypassCache = bypassCache)
     }
 
-    private fun runSearchPage(kw: String, appendToExisting: Boolean) {
+    private fun runSearchPage(kw: String, appendToExisting: Boolean, bypassCache: Boolean) {
         val currentUi = _searchUi.value
         if (currentUi.adultMode != AdultMode.ONLY) {
             store.addSearchHistory(kw)
@@ -350,6 +416,7 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
             DigSession().also { sessions[key] = it }
         }
         val nextPage = session.page + 1
+        val myToken = searchTokenGen.incrementAndGet()
 
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
@@ -363,7 +430,9 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
                     isSearching = true,
                     isDiggingMore = appendToExisting,
                     errorMessage = null,
-                    progress = ProgressEventData(done = 0, total = 1, stage = "第 $nextPage 轮连接引擎…"),
+                    selectedSiteFilter = if (appendToExisting) it.selectedSiteFilter else "all",
+                    sourceStats = if (appendToExisting) it.sourceStats else emptyList(),
+                    progress = ProgressEventData(done = 0, total = 1, stage = "第 $nextPage 轮极速检索启动…"),
                     cards = if (appendToExisting) it.cards else emptyList(),
                 )
             }
@@ -401,21 +470,49 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
                     apiKey = s.translatorApiKey,
                     model = s.translatorModel,
                 ),
+                supportsPatch = true,
+                bypassCache = bypassCache,
             )
 
             var newCardsThisRound = 0
+            var lastUiEmitMs = 0L
+            var dirtyCards = false
+
+            fun flushCardsToUi(force: Boolean = false) {
+                val now = System.currentTimeMillis()
+                if (!force && !dirtyCards) return
+                if (!force && now - lastUiEmitMs < 90L) return
+                lastUiEmitMs = now
+                dirtyCards = false
+                val sorted = applySort(session.cardMap.values.toList(), _searchUi.value.sortOrder)
+                _searchUi.update { it.copy(cards = sorted) }
+            }
 
             apiClient.streamSearch(activeBaseUrl(), payload).collect { ev ->
+                if (searchTokenGen.get() != myToken) return@collect
                 when (ev) {
                     is StreamEvent.Progress -> {
+                        flushCardsToUi(force = false)
                         _searchUi.update { it.copy(progress = ev.data) }
                     }
                     is StreamEvent.Batch -> {
                         for (card in ev.data.cards) {
-                            if (!session.cardMap.containsKey(card.id)) {
+                            val existing = session.cardMap[card.id]
+                            if (existing == null) {
                                 newCardsThisRound++
+                                session.cardMap[card.id] = card
+                            } else {
+                                // Preserve existing async translation if incoming batch doesn't carry one
+                                session.cardMap[card.id] = if (card.titleZh.isBlank() && existing.titleZh.isNotBlank()) {
+                                    card.copy(
+                                        titleZh = existing.titleZh,
+                                        snippetZh = existing.snippetZh,
+                                        translatedBy = existing.translatedBy,
+                                    )
+                                } else {
+                                    card
+                                }
                             }
-                            session.cardMap[card.id] = card
                             session.seenIds.add(card.id)
                             for (lk in card.links) {
                                 if (lk.url.isNotBlank()) {
@@ -423,15 +520,36 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
                                 }
                             }
                         }
-                        val sorted = applySort(session.cardMap.values.toList(), _searchUi.value.sortOrder)
-                        _searchUi.update { it.copy(cards = sorted) }
+                        dirtyCards = true
+                        // First cards flush immediately for instant perceived TTFB; subsequent bursts throttle to ~11fps
+                        flushCardsToUi(force = _searchUi.value.cards.isEmpty())
+                    }
+                    is StreamEvent.TranslatePatch -> {
+                        var patched = false
+                        for (p in ev.data.patches) {
+                            val existing = session.cardMap[p.id] ?: continue
+                            session.cardMap[p.id] = existing.copy(
+                                titleZh = p.titleZh.ifBlank { existing.titleZh },
+                                snippetZh = p.snippetZh.ifBlank { existing.snippetZh },
+                                translatedBy = p.translatedBy.ifBlank { existing.translatedBy },
+                            )
+                            patched = true
+                        }
+                        if (patched) {
+                            dirtyCards = true
+                            flushCardsToUi(force = true)
+                        }
                     }
                     is StreamEvent.Done -> {
+                        flushCardsToUi(force = true)
                         val updatedSession = session.copy(
                             page = ev.data.page.coerceAtLeast(nextPage),
                             cursors = ev.data.nextCursors.ifEmpty { session.cursors },
                             hasMore = ev.data.hasMore,
                             totalSkipped = session.totalSkipped + ev.data.skippedSeen,
+                            translatedQueries = ev.data.translatedQueries.ifEmpty { session.translatedQueries },
+                            sourceStats = ev.data.sourceStats.ifEmpty { session.sourceStats },
+                            doneInfo = ev.data,
                         )
                         sessions[key] = updatedSession
                         _searchUi.update {
@@ -441,7 +559,8 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
                                 currentPage = updatedSession.page,
                                 hasMore = updatedSession.hasMore,
                                 totalSkippedSeen = updatedSession.totalSkipped,
-                                translatedQueries = ev.data.translatedQueries.ifEmpty { it.translatedQueries },
+                                translatedQueries = updatedSession.translatedQueries,
+                                sourceStats = updatedSession.sourceStats,
                                 doneInfo = ev.data,
                             )
                         }
@@ -454,13 +573,17 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
                         refreshSourceHealth()
                     }
                     is StreamEvent.Error -> {
+                        flushCardsToUi(force = true)
                         _searchUi.update {
                             it.copy(isSearching = false, isDiggingMore = false, errorMessage = ev.message)
                         }
                     }
                 }
             }
-            _searchUi.update { it.copy(isSearching = false, isDiggingMore = false) }
+            if (searchTokenGen.get() == myToken) {
+                flushCardsToUi(force = true)
+                _searchUi.update { it.copy(isSearching = false, isDiggingMore = false) }
+            }
         }
     }
 
@@ -472,6 +595,7 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun cancelSearch() {
+        searchTokenGen.incrementAndGet()
         searchJob?.cancel()
         _searchUi.update { it.copy(isSearching = false, isDiggingMore = false) }
     }
@@ -505,7 +629,6 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
                     showToast("订阅刷新成功：共 ${list.size} 源，新增 $added 个频道")
                 }
                 .onFailure { err ->
-                    // Fallback to embedded engine presets if remote network fails
                     apiClient.fetchEnginePresets(activeBaseUrl()).onSuccess { local ->
                         val added = store.mergeSubscribedChannels(local)
                         showToast("远程受阻，已从内置库补齐 $added 个活跃频道")

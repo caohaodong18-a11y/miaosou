@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,7 +16,7 @@ import (
 	"pansou/service"
 )
 
-const EngineVersion = "1.5.1-miaosou"
+const EngineVersion = "2.0.0-miaosou"
 
 // T1 fast high-yield PanSou plugins used on Page 1; remaining plugins wake up on Page 2+ deep digging.
 var fastPluginSet = map[string]struct{}{
@@ -28,7 +29,20 @@ var fastPluginSet = map[string]struct{}{
 	"miosou": {}, "nsgame": {}, "xb6v": {}, "zxzj": {},
 }
 
-// RegisterRoutes mounts MiaoSou v2 streaming, deep pagination, discovery, presets, health, and runtime-config APIs.
+// Curated PanSou plugin category map so software/books/games queries only hit relevant cloud-drive plugins.
+var pluginCategoryAllow = map[string]map[string]struct{}{
+	CatGames: {
+		"nsgame": {}, "pansearch": {}, "hunhepan": {}, "aipan": {},
+	},
+	CatSoftware: {
+		"pansearch": {}, "hunhepan": {}, "aipan": {}, "quarksoo": {},
+	},
+	CatBooks: {
+		"pansearch": {}, "hunhepan": {}, "quarksoo": {}, "yunsou": {},
+	},
+}
+
+// RegisterRoutes mounts MiaoSou v2 streaming, deep pagination, discovery, presets, health, cache, and runtime-config APIs.
 func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService) {
 	v2 := apiGroup.Group("/v2")
 	{
@@ -56,7 +70,13 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService)
 
 		v2.POST("/health/reset", func(c *gin.Context) {
 			ResetChannelHealth()
+			defaultSourceCache.Clear()
 			c.JSON(http.StatusOK, gin.H{"status": "reset"})
+		})
+
+		v2.POST("/cache/clear", func(c *gin.Context) {
+			defaultSourceCache.Clear()
+			c.JSON(http.StatusOK, gin.H{"status": "cleared"})
 		})
 
 		v2.GET("/presets", func(c *gin.Context) {
@@ -182,7 +202,8 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService)
 		v2.GET("/stream", func(c *gin.Context) {
 			req := StreamRequest{
 				Keyword:   c.Query("kw"),
-				Mode:      SearchMode(c.DefaultQuery("mode", string(ModePan))),
+				Mode:      SearchMode(c.DefaultQuery("mode", string(ModeTelegram))),
+				Category:  c.DefaultQuery("category", CatAll),
 				AdultMode: AdultMode(c.DefaultQuery("adult_mode", string(AdultOff))),
 				TGMirror:  c.Query("tg_mirror"),
 				ProxyURL:  c.Query("proxy_url"),
@@ -210,33 +231,27 @@ func splitCSV(s string) []string {
 	return out
 }
 
-func writeSSE(w http.ResponseWriter, flusher http.Flusher, mu *sync.Mutex, event string, payload any) {
-	data, err := json.Marshal(payload)
-	if err != nil {
-		return
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, data)
-	if flusher != nil {
-		flusher.Flush()
-	}
-}
-
 type chanTask struct {
 	name        string
 	isAdult     bool
 	beforeMsgID string
 }
 
-// selectTieredChannels picks healthy T1 channels on Page 1 with language-bucket quotas
-// (so enabled EN/JA/RU channels are guaranteed Page 1 slots instead of being crowded out by ZH),
-// and on Page 2+ paginates prior-page channels via &before= cursors while waking up T2 channels.
-func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[string]string, searchLangs []string, chanLangMap map[string]string) ([]chanTask, bool) {
-	const t1BatchSize = 26
-	const t2BatchSize = 26
+type openJob struct {
+	name     string
+	cacheKey string
+	fn       func() ([]RawItem, error)
+}
 
-	// Order healthy channels first, demoted dead channels last
+// selectTieredChannels picks healthy T1 channels on Page 1 with language-bucket quotas,
+// and on Page 2+ paginates prior-page channels via &before= cursors while waking up T2 channels.
+func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[string]string, searchLangs []string, chanLangMap map[string]string, batchCap int) ([]chanTask, bool) {
+	if batchCap <= 0 {
+		batchCap = 26
+	}
+	t1BatchSize := batchCap
+	t2BatchSize := batchCap
+
 	var healthy, demoted []string
 	for _, ch := range pool {
 		n := normalizeChannelName(ch)
@@ -272,7 +287,6 @@ func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[str
 			}
 			var tasks []chanTask
 			used := make(map[string]struct{})
-			// Allocate guaranteed slots per selected foreign language first
 			for _, l := range searchLangs {
 				list := byLang[l]
 				quota := 8
@@ -284,10 +298,9 @@ func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[str
 					used[normalizeChannelName(ch)] = struct{}{}
 				}
 			}
-			// Fill remaining slots with Chinese channels (at least 12)
 			zhQuota := t1BatchSize - len(tasks)
-			if zhQuota < 12 {
-				zhQuota = 12
+			if zhQuota < 10 {
+				zhQuota = 10
 			}
 			for _, ch := range zhPool {
 				if zhQuota <= 0 {
@@ -299,6 +312,17 @@ func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[str
 				tasks = append(tasks, chanTask{name: ch, isAdult: isAdult})
 				used[normalizeChannelName(ch)] = struct{}{}
 				zhQuota--
+			}
+			// Fill remaining slots with any unused channels when pool is smaller than quota
+			for _, ch := range ordered {
+				if len(tasks) >= t1BatchSize {
+					break
+				}
+				if _, ok := used[normalizeChannelName(ch)]; ok {
+					continue
+				}
+				tasks = append(tasks, chanTask{name: ch, isAdult: isAdult})
+				used[normalizeChannelName(ch)] = struct{}{}
 			}
 			return tasks, len(ordered) > len(tasks) || len(tasks) > 0
 		}
@@ -315,8 +339,7 @@ func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[str
 		return tasks, hasMore
 	}
 
-	// Page >= 2:
-	// 1. Advance history cursor (&before=) on up to 16 active channels that returned a cursor
+	// Page >= 2: advance history cursors + wake up next T2 slice
 	var tasks []chanTask
 	scheduled := make(map[string]struct{})
 	cursorUsed := 0
@@ -332,7 +355,6 @@ func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[str
 		}
 	}
 
-	// 2. Wake up the next untouched T2 slice of channels
 	t2Start := t1BatchSize + (page-2)*t2BatchSize
 	if t2Start < len(ordered) {
 		t2End := t2Start + t2BatchSize
@@ -353,7 +375,8 @@ func selectTieredChannels(pool []string, isAdult bool, page int, cursors map[str
 }
 
 func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req StreamRequest) {
-	kw := strings.TrimSpace(req.Keyword)
+	pq := ParseSearchQuery(req.Keyword)
+	kw := strings.TrimSpace(pq.CleanQuery)
 	if kw == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "kw is required"})
 		return
@@ -362,14 +385,11 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		req.Mode = ModeTelegram
 	}
 	normMode := NormalizeSearchMode(req.Mode)
-	category := strings.ToLower(strings.TrimSpace(req.Category))
-	if category == "" {
-		category = "all"
-	}
+	category := NormalizeCategory(req.Category)
 	if req.AdultMode == "" {
 		req.AdultMode = AdultOff
 	}
-	if strings.HasPrefix(category, "adult_") && req.AdultMode == AdultOff {
+	if IsAdultCategory(category) && req.AdultMode == AdultOff {
 		req.AdultMode = AdultOnly
 	}
 	page := req.Page
@@ -381,13 +401,16 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		strictMatch = *req.StrictMatch
 	}
 	searchLangs := NormalizeSearchLangs(req.Languages)
-	translateResults := len(searchLangs) > 0
+	translateResults := len(searchLangs) > 0 || normMode == ModeTorrents || normMode == ModeAll
 	if req.TranslateResults != nil {
 		translateResults = *req.TranslateResults
 	}
 	var transCfg TranslatorConfig
 	if req.Translator != nil {
 		transCfg = *req.Translator
+	}
+	if transCfg.effectiveMode() == "off" {
+		translateResults = false
 	}
 
 	w := c.Writer
@@ -403,20 +426,43 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 	}
 
 	start := time.Now()
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 28*time.Second)
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
 	defer cancel()
 
 	client := BuildHTTPClient(req.ProxyURL, 10*time.Second)
 	tgBase := ResolveTGBaseURL(req.TGMirror)
 
 	var writeMu sync.Mutex
+	streamClosed := false
+	safeWriteSSE := func(event string, payload any) {
+		data, err := json.Marshal(payload)
+		if err != nil {
+			return
+		}
+		writeMu.Lock()
+		defer writeMu.Unlock()
+		if streamClosed {
+			return
+		}
+		_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, data)
+		if flusher != nil {
+			flusher.Flush()
+		}
+	}
+	closeStream := func() {
+		writeMu.Lock()
+		streamClosed = true
+		writeMu.Unlock()
+	}
+	defer closeStream()
+
 	var translatedQueries map[string]string
 	var altKeywords []string
 	if len(searchLangs) > 0 {
-		writeSSE(w, flusher, &writeMu, "progress", ProgressEvent{
+		safeWriteSSE("progress", ProgressEvent{
 			Done:      0,
 			Total:     1,
-			Stage:     "多语种搜词翻译中…",
+			Stage:     "多语种搜词扩展中…",
 			ElapsedMs: time.Since(start).Milliseconds(),
 		})
 		translatedQueries = TranslateQuery(ctx, client, transCfg, kw, searchLangs)
@@ -429,38 +475,64 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 
 	filter := NewFilterConfig(req.AdultMode, req.BlockedChannels, req.BlockedKeywords)
 	agg := NewFoldingAggregatorWithOptions(filter, AggregatorOptions{
-		Keyword:     kw,
-		AltKeywords: altKeywords,
-		Category:    category,
-		StrictMatch: strictMatch,
-		SortBy:      req.SortBy,
-		SeenIDs:     req.SeenIDs,
-		SeenURLs:    req.SeenURLs,
+		Keyword:      kw,
+		AltKeywords:  altKeywords,
+		ExcludeTerms: pq.ExcludeTerms,
+		SiteFilters:  pq.SiteFilters,
+		Category:     category,
+		StrictMatch:  strictMatch,
+		SortBy:       req.SortBy,
+		SeenIDs:      req.SeenIDs,
+		SeenURLs:     req.SeenURLs,
 	})
+
 	chanLangMap := ChannelLangMap()
-	chanCatMap := ChannelCategoryMap()
+	chanPresetMap := ChannelPresetMap()
+
 	var cursorMu sync.Mutex
 	nextCursors := make(map[string]string, len(req.Cursors)+16)
 	for k, v := range req.Cursors {
 		nextCursors[normalizeChannelName(k)] = v
 	}
 
-	var doneTasks atomic.Int32
-	var sourcesHit atomic.Int32
-	var anyNewCursor atomic.Bool
+	var statsMu sync.Mutex
+	sourceStats := make([]SourceStat, 0, 32)
+	recordStat := func(st SourceStat) {
+		statsMu.Lock()
+		sourceStats = append(sourceStats, st)
+		statsMu.Unlock()
+	}
 
-	filterChannelsByCategory := func(pool []string, cat string) []string {
-		if cat == "" || cat == "all" || strings.HasPrefix(cat, "adult_") {
+	// Non-blocking micro-batch translator: cards stream immediately at 0ms, Chinese patches follow asynchronously.
+	var asyncTranslator *AsyncMicroBatchTranslator
+	if translateResults {
+		asyncTranslator = NewAsyncMicroBatchTranslator(ctx, client, transCfg, func(patches []CardTranslationPatch, _ []FoldedCard) {
+			updatedCards := agg.ApplyTranslationPatches(patches)
+			if req.SupportsPatch {
+				safeWriteSSE("translate_patch", TranslatePatchEvent{Patches: patches})
+			} else if len(updatedCards) > 0 {
+				// Backwards-compatible seamless in-place update for v1.5 Android clients!
+				safeWriteSSE("batch", BatchEvent{
+					Stage: "translate:patch",
+					Cards: updatedCards,
+				})
+			}
+		})
+	}
+
+	filterChannelsByCategory := func(pool []string, cat string, isAdultPool bool) []string {
+		if cat == "" || cat == CatAll {
 			return pool
-		}
-		target := cat
-		if target == "video" {
-			target = "media"
 		}
 		var matched []string
 		for _, ch := range pool {
-			c := chanCatMap[normalizeChannelName(ch)]
-			if c == target || (target == "media" && c == "general") {
+			norm := normalizeChannelName(ch)
+			if p, ok := chanPresetMap[norm]; ok {
+				if ChannelMatchesCategory(p, cat) {
+					matched = append(matched, ch)
+				}
+			} else if isAdultPool && IsAdultCategory(cat) {
+				// Custom user-added adult channel: keep eligible as fallback
 				matched = append(matched, ch)
 			}
 		}
@@ -470,18 +542,26 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		return matched
 	}
 
-	var tasks []chanTask
-	hasMoreChannels := false
+	runTelegram := normMode == ModeTelegram || normMode == ModeAll
+	runOpen := normMode == ModeTorrents || normMode == ModeAll
 
-	if normMode == ModeTelegram {
+	// Plan all concrete jobs upfront so Progress.Total is 100% accurate.
+	var tgTasks []chanTask
+	hasMoreChannels := false
+	tgBatchCap := 26
+	if normMode == ModeAll {
+		tgBatchCap = 18 // Keep unified search blazingly fast on Page 1
+	}
+
+	if runTelegram {
 		if req.AdultMode == AdultOff || req.AdultMode == AdultMixed {
 			chs := req.Channels
 			if len(chs) == 0 {
 				chs = DefaultConventionalChannelNames()
 			}
-			chs = filterChannelsByCategory(chs, category)
-			picked, more := selectTieredChannels(chs, false, page, nextCursors, searchLangs, chanLangMap)
-			tasks = append(tasks, picked...)
+			chs = filterChannelsByCategory(chs, category, false)
+			picked, more := selectTieredChannels(chs, false, page, nextCursors, searchLangs, chanLangMap, tgBatchCap)
+			tgTasks = append(tgTasks, picked...)
 			if more {
 				hasMoreChannels = true
 			}
@@ -491,32 +571,32 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 			if len(achs) == 0 {
 				achs = DefaultAdultChannelNames()
 			}
-			picked, more := selectTieredChannels(achs, true, page, nextCursors, searchLangs, chanLangMap)
-			tasks = append(tasks, picked...)
+			achs = filterChannelsByCategory(achs, category, true)
+			picked, more := selectTieredChannels(achs, true, page, nextCursors, searchLangs, chanLangMap, tgBatchCap)
+			tgTasks = append(tgTasks, picked...)
 			if more {
 				hasMoreChannels = true
 			}
 		}
 	}
 
-	// Tiered PanSou plugin scheduling (Telegram/Cloud channel only):
-	// PanSou plugins are predominantly movie/TV pan aggregators — only enable them for "all" or "video"
-	// (or "nsgame" only for "games") so they never pollute Software / Books / Audio categories!
+	// Tiered PanSou plugin scheduling (category-aware so plugins never pollute unrelated categories)
 	var pluginsToRun []string
 	hasMorePlugins := false
-	usePlugins := normMode == ModeTelegram && req.AdultMode != AdultOnly && searchSvc != nil && searchSvc.GetPluginManager() != nil
+	usePlugins := runTelegram && req.AdultMode != AdultOnly && !IsAdultCategory(category) && searchSvc != nil && searchSvc.GetPluginManager() != nil
 	if req.PluginsEnabled != nil && !*req.PluginsEnabled {
 		usePlugins = false
 	}
-	if category != "all" && category != "video" && category != "games" {
+	if category == CatAudio {
 		usePlugins = false
 	}
 	if usePlugins {
 		var t1Plugs, t2Plugs []string
+		allowSubset := pluginCategoryAllow[category]
 		for _, p := range searchSvc.GetPluginManager().GetPlugins() {
 			name := p.Name()
-			if category == "games" {
-				if name == "nsgame" {
+			if allowSubset != nil {
+				if _, ok := allowSubset[name]; ok {
 					t1Plugs = append(t1Plugs, name)
 				}
 				continue
@@ -540,19 +620,30 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		}
 	}
 
-	totalTasks := len(tasks)
+	// Plan all Open Engine jobs with strict category + adult sub-category routing
+	var openJobs []openJob
+	hasMoreOpen := false
+	if runOpen {
+		openJobs = buildOpenEngineJobs(ctx, client, kw, translatedQueries, searchLangs, page, req.AdultMode, category, pq.SiteFilters)
+		if page < 8 && len(openJobs) > 0 {
+			hasMoreOpen = true
+		}
+	}
+
+	totalTasks := len(tgTasks) + len(openJobs)
 	if usePlugins && len(pluginsToRun) > 0 {
 		totalTasks++
-	}
-	if normMode == ModeTorrents {
-		totalTasks += 6 + len(translatedQueries)*3
 	}
 	if totalTasks == 0 {
 		totalTasks = 1
 	}
 
+	var doneTasks atomic.Int32
+	var sourcesHit atomic.Int32
+	var anyNewCursor atomic.Bool
+
 	emitProgress := func(stage string) {
-		writeSSE(w, flusher, &writeMu, "progress", ProgressEvent{
+		safeWriteSSE("progress", ProgressEvent{
 			Done:      int(doneTasks.Load()),
 			Total:     totalTasks,
 			Stage:     stage,
@@ -565,29 +656,36 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 			return
 		}
 		cards := agg.Ingest(items)
-		if len(cards) > 0 {
-			if translateResults {
-				cards = TranslateCards(ctx, client, transCfg, cards)
-			}
-			sourcesHit.Add(1)
-			writeSSE(w, flusher, &writeMu, "batch", BatchEvent{
-				Stage: stage,
-				Cards: cards,
-			})
+		if len(cards) == 0 {
+			return
+		}
+		// 0ms cache lookup for translations; uncached foreign cards queue asynchronously without blocking SSE
+		var needTrans []FoldedCard
+		if translateResults {
+			cards, needTrans = ApplyCachedCardTranslations(transCfg, cards)
+		}
+		sourcesHit.Add(1)
+		safeWriteSSE("batch", BatchEvent{
+			Stage: stage,
+			Cards: cards,
+		})
+		if len(needTrans) > 0 && asyncTranslator != nil {
+			asyncTranslator.Submit(needTrans)
 		}
 	}
 
-	emitProgress(fmt.Sprintf("第 %d 轮检索启动", page))
+	emitProgress(fmt.Sprintf("第 %d 轮检索启动（共 %d 源）", page, totalTasks))
 
 	var wg sync.WaitGroup
 
-	// 1. Concurrent TG channel scraping with bounded concurrency + history cursor tracking
-	if len(tasks) > 0 {
-		sem := make(chan struct{}, 12)
-		for _, t := range tasks {
+	// 1. Concurrent TG channel scraping with bounded concurrency + TTL cache + history cursor tracking
+	if len(tgTasks) > 0 {
+		sem := make(chan struct{}, 14)
+		for _, t := range tgTasks {
 			wg.Add(1)
 			go func(task chanTask) {
 				defer wg.Done()
+				t0 := time.Now()
 				defer func() {
 					doneTasks.Add(1)
 					emitProgress("tg:" + task.name)
@@ -609,14 +707,25 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 				if req.Mode == ModePan {
 					scrapeMode = ModePan
 				}
-				items, oldestID, err := ScrapeTGChannel(ctx, client, tgBase, task.name, searchKW, task.beforeMsgID, task.isAdult, scrapeMode, req.MaxPerChannel)
-				if err == nil {
+				cacheKey := fmt.Sprintf("tg|%s|%s|%s|%s|%s", tgBase, norm, strings.ToLower(searchKW), task.beforeMsgID, scrapeMode)
+				items, oldestID, cached, err := defaultSourceCache.Do(cacheKey, req.BypassCache, func() ([]RawItem, string, error) {
+					return ScrapeTGChannel(ctx, client, tgBase, task.name, searchKW, task.beforeMsgID, task.isAdult, scrapeMode, req.MaxPerChannel)
+				})
+				st := SourceStat{
+					Name:      "@" + task.name,
+					Kind:      "tg",
+					Hits:      len(items),
+					ElapsedMs: time.Since(t0).Milliseconds(),
+					Cached:    cached,
+				}
+				if err != nil {
+					st.Error = truncateRunes(err.Error(), 80)
+				} else {
 					cursorMu.Lock()
 					if oldestID != "" && oldestID != task.beforeMsgID {
 						nextCursors[norm] = oldestID
 						anyNewCursor.Store(true)
 					} else if task.beforeMsgID != "" {
-						// Reached beginning of history for this channel
 						delete(nextCursors, norm)
 					}
 					cursorMu.Unlock()
@@ -624,6 +733,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 						emitBatch("tg:"+task.name, items)
 					}
 				}
+				recordStat(st)
 			}(t)
 		}
 	}
@@ -633,12 +743,15 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			t0 := time.Now()
+			stageName := fmt.Sprintf("plugins:T%d(%d)", page, len(pluginsToRun))
 			defer func() {
 				doneTasks.Add(1)
-				emitProgress(fmt.Sprintf("plugins:T%d(%d)", page, len(pluginsToRun)))
+				emitProgress(stageName)
 			}()
 			resp, err := searchSvc.Search(kw, nil, 0, page > 1, "all", "plugin", pluginsToRun, nil, nil)
 			if err != nil {
+				recordStat(SourceStat{Name: stageName, Kind: "plugin", ElapsedMs: time.Since(t0).Milliseconds(), Error: truncateRunes(err.Error(), 80)})
 				return
 			}
 			var raw []RawItem
@@ -667,111 +780,71 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 					Datetime: r.Datetime,
 				})
 			}
+			recordStat(SourceStat{Name: stageName, Kind: "plugin", Hits: len(raw), ElapsedMs: time.Since(t0).Milliseconds()})
 			emitBatch("plugins", raw)
 		}()
 	}
 
-	// 3. Open Multi-Language Torrents & Vertical Engines (strictly separated into ModeTorrents)
-	hasMoreDiscover := false
-	if normMode == ModeTorrents {
-		type openQuery struct {
-			lang  string
-			query string
-		}
-		queries := []openQuery{{lang: "orig", query: kw}}
-		for _, lang := range searchLangs {
-			if q := strings.TrimSpace(translatedQueries[lang]); q != "" {
-				queries = append(queries, openQuery{lang: lang, query: q})
-			}
-		}
-		enQuery := kw
-		if q := strings.TrimSpace(translatedQueries["en"]); q != "" {
-			enQuery = q
-		}
-		ruQuery := strings.TrimSpace(translatedQueries["ru"])
-		if ruQuery == "" && DetectTextLang(kw) == "ru" {
-			ruQuery = kw
-		}
-
-		launchOpen := func(stage string, fn func() ([]RawItem, error)) {
+	// 3. Open Multi-Language Torrents & Vertical Engines (bounded concurrency + TTL cache + telemetry)
+	if len(openJobs) > 0 {
+		openSem := make(chan struct{}, 10)
+		for _, job := range openJobs {
 			wg.Add(1)
-			go func() {
+			go func(j openJob) {
 				defer wg.Done()
+				t0 := time.Now()
 				defer func() {
 					doneTasks.Add(1)
-					emitProgress(stage)
+					emitProgress(j.name)
 				}()
-				items, err := fn()
-				if err == nil && len(items) > 0 {
-					emitBatch(stage, items)
+				select {
+				case openSem <- struct{}{}:
+					defer func() { <-openSem }()
+				case <-ctx.Done():
+					return
 				}
-			}()
-		}
-
-		knabenRan := make(map[string]struct{})
-		for _, lq := range queries {
-			q := strings.TrimSpace(lq.query)
-			if q == "" {
-				continue
-			}
-			if _, dup := knabenRan[strings.ToLower(q)]; dup {
-				continue
-			}
-			knabenRan[strings.ToLower(q)] = struct{}{}
-			qCopy, lCopy := q, lq.lang
-			launchOpen("open:knaben:"+lCopy, func() ([]RawItem, error) {
-				return SearchKnaben(ctx, client, qCopy, page, req.AdultMode, category)
-			})
-			if req.AdultMode != AdultOnly && !strings.HasPrefix(category, "adult_") {
-				launchOpen("open:nyaa:"+lCopy, func() ([]RawItem, error) {
-					return SearchNyaaRSS(ctx, client, qCopy, page, false, category)
+				items, _, cached, err := defaultSourceCache.Do(j.cacheKey, req.BypassCache, func() ([]RawItem, string, error) {
+					res, e := j.fn()
+					return res, "", e
 				})
-			}
-			if req.AdultMode == AdultMixed || req.AdultMode == AdultOnly || strings.HasPrefix(category, "adult_") {
-				launchOpen("open:sukebei:"+lCopy, func() ([]RawItem, error) {
-					return SearchNyaaRSS(ctx, client, qCopy, page, true, category)
-				})
-			}
-		}
-
-		if req.AdultMode != AdultOnly && !strings.HasPrefix(category, "adult_") {
-			if category == "all" || category == "games" {
-				launchOpen("open:fitgirl", func() ([]RawItem, error) {
-					return SearchFitGirl(ctx, client, enQuery, page)
-				})
-				launchOpen("open:dodi", func() ([]RawItem, error) {
-					return SearchWPGames(ctx, client, "DODI", "dodi-repacks.site", enQuery, page)
-				})
-				launchOpen("open:steamrip", func() ([]RawItem, error) {
-					return SearchWPGames(ctx, client, "SteamRIP", "steamrip.com", enQuery, page)
-				})
-			}
-			if category == "all" || category == "software" {
-				launchOpen("open:github", func() ([]RawItem, error) {
-					return SearchGitHubRepos(ctx, client, enQuery, page)
-				})
-				if page == 1 {
-					launchOpen("open:fdroid", func() ([]RawItem, error) {
-						return SearchFDroid(ctx, client, enQuery)
-					})
+				st := SourceStat{
+					Name:      j.name,
+					Kind:      "open",
+					Hits:      len(items),
+					ElapsedMs: time.Since(t0).Milliseconds(),
+					Cached:    cached,
 				}
-			}
-			if ruQuery != "" && (category == "all" || category == "games" || category == "software") {
-				launchOpen("open:rutor:ru", func() ([]RawItem, error) {
-					return SearchRutor(ctx, client, ruQuery, page)
-				})
-			}
-		}
-		if page < 8 {
-			hasMoreDiscover = true
+				if err != nil {
+					st.Error = truncateRunes(err.Error(), 80)
+				} else if len(items) > 0 {
+					emitBatch(j.name, items)
+				}
+				recordStat(st)
+			}(job)
 		}
 	}
 
 	wg.Wait()
 
+	// Wait briefly for in-flight async translation patches to flush before closing SSE stream
+	if asyncTranslator != nil {
+		asyncTranslator.CloseAndWait()
+	}
+
+	// Sort telemetry: hits desc, then fastest first
+	sort.Slice(sourceStats, func(i, j int) bool {
+		if sourceStats[i].Hits != sourceStats[j].Hits {
+			return sourceStats[i].Hits > sourceStats[j].Hits
+		}
+		if (sourceStats[i].Error == "") != (sourceStats[j].Error == "") {
+			return sourceStats[i].Error == ""
+		}
+		return sourceStats[i].ElapsedMs < sourceStats[j].ElapsedMs
+	})
+
 	totalRaw, totalFolded, skippedSeen := agg.Stats()
-	hasMore := hasMoreChannels || hasMorePlugins || hasMoreDiscover || anyNewCursor.Load()
-	writeSSE(w, flusher, &writeMu, "done", DoneEvent{
+	hasMore := hasMoreChannels || hasMorePlugins || hasMoreOpen || anyNewCursor.Load()
+	safeWriteSSE("done", DoneEvent{
 		Page:              page,
 		TotalRaw:          totalRaw,
 		TotalFolded:       totalFolded,
@@ -781,5 +854,271 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		HasMore:           hasMore,
 		NextCursors:       nextCursors,
 		TranslatedQueries: translatedQueries,
+		SourceStats:       sourceStats,
 	})
+	closeStream()
+}
+
+func buildOpenEngineJobs(
+	ctx context.Context,
+	client *http.Client,
+	kw string,
+	translatedQueries map[string]string,
+	searchLangs []string,
+	page int,
+	adultMode AdultMode,
+	category string,
+	siteFilters []string,
+) []openJob {
+	type openQuery struct {
+		lang  string
+		query string
+	}
+	queries := []openQuery{{lang: "orig", query: kw}}
+	for _, lang := range searchLangs {
+		if q := strings.TrimSpace(translatedQueries[lang]); q != "" {
+			queries = append(queries, openQuery{lang: lang, query: q})
+		}
+	}
+	enQuery := kw
+	if q := strings.TrimSpace(translatedQueries["en"]); q != "" {
+		enQuery = q
+	}
+	ruQuery := strings.TrimSpace(translatedQueries["ru"])
+	if ruQuery == "" && DetectTextLang(kw) == "ru" {
+		ruQuery = kw
+	}
+	if ruQuery == "" {
+		ruQuery = enQuery // English software/game titles also index strongly on Rutor!
+	}
+
+	var jobs []openJob
+	allowSite := func(name string) bool {
+		if len(siteFilters) == 0 {
+			return true
+		}
+		nl := strings.ToLower(name)
+		for _, sf := range siteFilters {
+			if strings.Contains(nl, sf) {
+				return true
+			}
+		}
+		return false
+	}
+	addJob := func(name, cacheKey string, fn func() ([]RawItem, error)) {
+		if !allowSite(name) {
+			return
+		}
+		jobs = append(jobs, openJob{name: name, cacheKey: cacheKey, fn: fn})
+	}
+
+	wantAdult := adultMode == AdultMixed || adultMode == AdultOnly || IsAdultCategory(category)
+	wantConv := adultMode != AdultOnly && !IsAdultCategory(category)
+
+	// 1. Multi-language meta-torrent indexes (Knaben + SolidTorrents + Nyaa / Sukebei)
+	dedupQ := make(map[string]struct{})
+	for _, lq := range queries {
+		q := strings.TrimSpace(lq.query)
+		if q == "" {
+			continue
+		}
+		qKey := strings.ToLower(q)
+		if _, dup := dedupQ[qKey]; dup {
+			continue
+		}
+		dedupQ[qKey] = struct{}{}
+		qCopy, lCopy := q, lq.lang
+
+		addJob("open:knaben:"+lCopy, fmt.Sprintf("open|knaben|%s|%d|%s|%s", qKey, page, adultMode, category), func() ([]RawItem, error) {
+			return SearchKnaben(ctx, client, qCopy, page, adultMode, category)
+		})
+		addJob("open:solidtorrents:"+lCopy, fmt.Sprintf("open|solid|%s|%d|%s|%s", qKey, page, adultMode, category), func() ([]RawItem, error) {
+			return SearchSolidTorrents(ctx, client, qCopy, page, adultMode, category)
+		})
+		if wantConv {
+			addJob("open:nyaa:"+lCopy, fmt.Sprintf("open|nyaa|%s|%d|%s", qKey, page, category), func() ([]RawItem, error) {
+				return SearchNyaaRSS(ctx, client, qCopy, page, false, category)
+			})
+		}
+		if wantAdult {
+			addJob("open:sukebei:"+lCopy, fmt.Sprintf("open|sukebei|%s|%d|%s", qKey, page, category), func() ([]RawItem, error) {
+				return SearchNyaaRSS(ctx, client, qCopy, page, true, category)
+			})
+		}
+	}
+
+	// 2. Conventional Vertical Engines (Software & Cracks / PC Games / Anime)
+	if wantConv {
+		if category == CatAll || category == CatSoftware {
+			addJob("open:liteapks", fmt.Sprintf("open|liteapks|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPResource(ctx, client, WPResourceSite{
+					Label:       "LiteAPKs",
+					Host:        "liteapks.com",
+					Category:    CatSoftware,
+					SnippetNote: "LiteAPKs 安卓 Mod/破解 APK",
+					TitleSuffix: "[Mod APK]",
+				}, enQuery, page)
+			})
+			addJob("open:apkvision", fmt.Sprintf("open|apkvision|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPResource(ctx, client, WPResourceSite{
+					Label:       "APKVision",
+					Host:        "apkvision.org",
+					Category:    CatSoftware,
+					SnippetNote: "APKVision 安卓解锁/破解版",
+				}, enQuery, page)
+			})
+			addJob("open:getintopc", fmt.Sprintf("open|getintopc|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPResource(ctx, client, WPResourceSite{
+					Label:       "GetIntoPC",
+					Host:        "getintopc.com",
+					Category:    CatSoftware,
+					SnippetNote: "GetIntoPC Windows 破解软件直链",
+				}, enQuery, page)
+			})
+			addJob("open:rutor:soft", fmt.Sprintf("open|rutor9|%s|%d", strings.ToLower(ruQuery), page), func() ([]RawItem, error) {
+				return SearchRutor(ctx, client, ruQuery, page, 9)
+			})
+			addJob("open:github", fmt.Sprintf("open|github|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchGitHubRepos(ctx, client, enQuery, page)
+			})
+			if page == 1 {
+				addJob("open:fdroid", fmt.Sprintf("open|fdroid|%s", strings.ToLower(enQuery)), func() ([]RawItem, error) {
+					return SearchFDroid(ctx, client, enQuery)
+				})
+			}
+		}
+
+		if category == CatAll || category == CatGames {
+			addJob("open:fitgirl", fmt.Sprintf("open|fitgirl|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchFitGirl(ctx, client, enQuery, page)
+			})
+			addJob("open:dodi", fmt.Sprintf("open|dodi|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPGames(ctx, client, "DODI", "dodi-repacks.site", enQuery, page)
+			})
+			addJob("open:steamrip", fmt.Sprintf("open|steamrip|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPGames(ctx, client, "SteamRIP", "steamrip.com", enQuery, page)
+			})
+			addJob("open:rutor:games", fmt.Sprintf("open|rutor8|%s|%d", strings.ToLower(ruQuery), page), func() ([]RawItem, error) {
+				return SearchRutor(ctx, client, ruQuery, page, 8)
+			})
+		}
+
+		if (category == CatAll || category == CatVideo) && page == 1 {
+			addJob("open:mikan", fmt.Sprintf("open|mikan|%s", strings.ToLower(kw)), func() ([]RawItem, error) {
+				return SearchMikanRSS(ctx, client, kw)
+			})
+		}
+	}
+
+	// 3. Adult & Adult Games Vertical Engines (strictly routed across all 5 adult sub-categories!)
+	if wantAdult {
+		wantAdultGames := category == CatAll || category == "adult" || category == CatAdultGames
+		wantAdultJAV := category == CatAll || category == "adult" || category == CatAdultJAV
+		wantAdultAnime := category == CatAll || category == "adult" || category == CatAdultAnime
+		wantAdultManga := category == CatAll || category == "adult" || category == CatAdultManga
+		wantAdultCos := category == CatAll || category == "adult" || category == CatAdultCosplay
+
+		if wantAdultGames {
+			addJob("open:ryuugames", fmt.Sprintf("open|ryuu|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPResource(ctx, client, WPResourceSite{
+					Label:       "RyuuGames",
+					Host:        "www.ryuugames.com",
+					Category:    CatAdultGames,
+					IsAdult:     true,
+					SnippetNote: "RyuuGames Galgame/汉化黄油直链",
+				}, enQuery, page)
+			})
+			addJob("open:otomi", fmt.Sprintf("open|otomi|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPResource(ctx, client, WPResourceSite{
+					Label:       "Otomi-Games",
+					Host:        "otomi-games.com",
+					Category:    CatAdultGames,
+					IsAdult:     true,
+					SnippetNote: "Otomi-Games DLsite/RPGM 同人黄油",
+				}, enQuery, page)
+			})
+			addJob("open:fapnation", fmt.Sprintf("open|fapnation|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPResource(ctx, client, WPResourceSite{
+					Label:       "Fap-Nation",
+					Host:        "fap-nation.com",
+					Category:    CatAdultGames,
+					IsAdult:     true,
+					SnippetNote: "Fap-Nation 欧美 3D SLG / Ren'Py 黄油",
+				}, enQuery, page)
+			})
+			addJob("open:dikgames", fmt.Sprintf("open|dikgames|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPResource(ctx, client, WPResourceSite{
+					Label:       "DikGames",
+					Host:        "dikgames.com",
+					Category:    CatAdultGames,
+					IsAdult:     true,
+					SnippetNote: "DikGames PC/安卓双端 18+ 成人游戏",
+				}, enQuery, page)
+			})
+			addJob("open:hgamefree", fmt.Sprintf("open|hgamefree|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPResource(ctx, client, WPResourceSite{
+					Label:       "HGameFree",
+					Host:        "hgamefree.info",
+					Category:    CatAdultGames,
+					IsAdult:     true,
+					SnippetNote: "HGameFree 日系 Galgame/RPGM 黄油",
+				}, enQuery, page)
+			})
+			addJob("open:itch_nsfw", fmt.Sprintf("open|itch_nsfw|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchItchNSFW(ctx, client, enQuery, page)
+			})
+			addJob("open:kemono:games", fmt.Sprintf("open|kemono|games|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchKemonoFamily(ctx, client, "kemono.cr", "Kemono", CatAdultGames, enQuery, page)
+			})
+		}
+
+		if wantAdultAnime {
+			addJob("open:rule34video", fmt.Sprintf("open|r34v|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchRule34Video(ctx, client, enQuery, page)
+			})
+			if !wantAdultGames {
+				addJob("open:kemono:anime", fmt.Sprintf("open|kemono|anime|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+					return SearchKemonoFamily(ctx, client, "kemono.cr", "Kemono", CatAdultAnime, enQuery, page)
+				})
+			}
+		}
+
+		if wantAdultManga {
+			addJob("open:nhentai", fmt.Sprintf("open|nhentai|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchNHentaiMirror(ctx, client, enQuery, page)
+			})
+		}
+
+		if wantAdultCos {
+			addJob("open:coomer", fmt.Sprintf("open|coomer|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchKemonoFamily(ctx, client, "coomer.st", "Coomer", CatAdultCosplay, enQuery, page)
+			})
+			addJob("open:cosplaytele", fmt.Sprintf("open|cosplaytele|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPResource(ctx, client, WPResourceSite{
+					Label:       "CosplayTele",
+					Host:        "cosplaytele.com",
+					Category:    CatAdultCosplay,
+					IsAdult:     true,
+					SnippetNote: "CosplayTele 高清二次元 18+ Cosplay 套图",
+				}, enQuery, page)
+			})
+		}
+
+		if wantAdultJAV {
+			addJob("open:javdb", fmt.Sprintf("open|javdb|%s|%d", strings.ToLower(kw), page), func() ([]RawItem, error) {
+				return SearchJavDB(ctx, client, kw, page)
+			})
+			addJob("open:javguru", fmt.Sprintf("open|javguru|%s|%d", strings.ToLower(enQuery), page), func() ([]RawItem, error) {
+				return SearchWPResource(ctx, client, WPResourceSite{
+					Label:       "Jav.Guru",
+					Host:        "jav.guru",
+					Category:    CatAdultJAV,
+					IsAdult:     true,
+					SnippetNote: "Jav.Guru JAV/FC2 无码高清",
+				}, enQuery, page)
+			})
+		}
+	}
+
+	return jobs
 }

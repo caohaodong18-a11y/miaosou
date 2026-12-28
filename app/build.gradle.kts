@@ -12,8 +12,8 @@ android {
         applicationId = "io.miaosou.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.5.1"
+        versionCode = 11
+        versionName = "2.0.0"
 
         vectorDrawables {
             useSupportLibrary = true
