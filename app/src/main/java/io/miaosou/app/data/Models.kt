@@ -182,7 +182,7 @@ data class RuntimeConfigPayload(
 
 @Serializable
 data class MiaoSouState(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val themeMode: ThemeMode = ThemeMode.AUTO,
     val accentPreset: AccentPalettePreset = AccentPalettePreset.ZINE_ACID,
     val useRemoteBackend: Boolean = false,

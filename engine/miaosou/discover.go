@@ -37,10 +37,17 @@ func parseTMeTarget(rawURL string) (channel string, postURL string) {
 	return ch, fmt.Sprintf("https://t.me/%s", ch)
 }
 
-// DiscoverBing searches Bing for `site:t.me/s/ <keyword>` and extracts public Telegram channels & posts.
-func DiscoverBing(ctx context.Context, client *http.Client, keyword string, isAdult bool) ([]RawItem, error) {
+// DiscoverBing searches Bing for `site:t.me/s/ <keyword>` with multi-page offset support.
+func DiscoverBing(ctx context.Context, client *http.Client, keyword string, page int, isAdult bool) ([]RawItem, error) {
+	if page <= 0 {
+		page = 1
+	}
+	first := (page-1)*15 + 1
 	q := fmt.Sprintf("site:t.me/s/ %s", keyword)
-	u := "https://www.bing.com/search?q=" + url.QueryEscape(q) + "&count=20"
+	if page%2 == 0 {
+		q = fmt.Sprintf("site:t.me %s", keyword)
+	}
+	u := fmt.Sprintf("https://www.bing.com/search?q=%s&count=20&first=%d", url.QueryEscape(q), first)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err
@@ -101,9 +108,22 @@ func DiscoverBing(ctx context.Context, client *http.Client, keyword string, isAd
 	return items, nil
 }
 
-// DiscoverDuckDuckGo queries DuckDuckGo HTML endpoint for `site:t.me/s/ <keyword>`.
-func DiscoverDuckDuckGo(ctx context.Context, client *http.Client, keyword string, isAdult bool) ([]RawItem, error) {
-	q := fmt.Sprintf("site:t.me/s/ %s", keyword)
+// DiscoverDuckDuckGo queries DuckDuckGo HTML endpoint with rotating query angles per page.
+func DiscoverDuckDuckGo(ctx context.Context, client *http.Client, keyword string, page int, isAdult bool) ([]RawItem, error) {
+	if page <= 0 {
+		page = 1
+	}
+	var q string
+	switch page {
+	case 1:
+		q = fmt.Sprintf("site:t.me/s/ %s", keyword)
+	case 2:
+		q = fmt.Sprintf("site:t.me %s 资源 OR 分享", keyword)
+	case 3:
+		q = fmt.Sprintf("site:t.me/s/ %s 下载 OR 破解 OR 合集", keyword)
+	default:
+		q = fmt.Sprintf("site:t.me %s channel %d", keyword, page)
+	}
 	u := "https://html.duckduckgo.com/html/?q=" + url.QueryEscape(q)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
@@ -167,10 +187,13 @@ func DiscoverDuckDuckGo(ctx context.Context, client *http.Client, keyword string
 	return items, nil
 }
 
-// DiscoverYandex queries Yandex for `site:t.me/s/ <keyword>`.
-func DiscoverYandex(ctx context.Context, client *http.Client, keyword string, isAdult bool) ([]RawItem, error) {
+// DiscoverYandex queries Yandex for `site:t.me/s/ <keyword>` with multi-page `p=` support.
+func DiscoverYandex(ctx context.Context, client *http.Client, keyword string, page int, isAdult bool) ([]RawItem, error) {
+	if page <= 0 {
+		page = 1
+	}
 	q := fmt.Sprintf("site:t.me/s/ %s", keyword)
-	u := "https://yandex.com/search/?text=" + url.QueryEscape(q)
+	u := fmt.Sprintf("https://yandex.com/search/?text=%s&p=%d", url.QueryEscape(q), page-1)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err
@@ -224,9 +247,12 @@ func DiscoverYandex(ctx context.Context, client *http.Client, keyword string, is
 	return items, nil
 }
 
-// DiscoverTGStat searches public TGStat directory pages for channels matching keyword.
-func DiscoverTGStat(ctx context.Context, client *http.Client, keyword string, isAdult bool) ([]RawItem, error) {
-	u := "https://tgstat.com/en/channels/search?q=" + url.QueryEscape(keyword)
+// DiscoverTGStat searches public TGStat directory pages with `page=` pagination.
+func DiscoverTGStat(ctx context.Context, client *http.Client, keyword string, page int, isAdult bool) ([]RawItem, error) {
+	if page <= 0 {
+		page = 1
+	}
+	u := fmt.Sprintf("https://tgstat.com/en/channels/search?q=%s&page=%d", url.QueryEscape(keyword), page)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err
@@ -295,14 +321,49 @@ func DiscoverTGStat(ctx context.Context, client *http.Client, keyword string, is
 	return items, nil
 }
 
-// DiscoverFromTGGraph mines newly referenced public @channels and t.me/ links
-// inside matching posts across seed channels — resilient against search-engine CAPTCHAs.
-func DiscoverFromTGGraph(ctx context.Context, client *http.Client, tgBase, keyword string, seedChannels []string, isAdult bool) ([]RawItem, error) {
+// DiscoverFromTGGraph mines newly referenced public @channels and t.me/ links across
+// sliding batches of seed channels + historical &before= cursors so every page keeps uncovering fresh channels.
+func DiscoverFromTGGraph(
+	ctx context.Context,
+	client *http.Client,
+	tgBase, keyword string,
+	page int,
+	cursors map[string]string,
+	seedChannels []string,
+	isAdult bool,
+) ([]RawItem, map[string]string, bool) {
 	if len(seedChannels) == 0 {
-		seedChannels = DefaultConventionalChannelNames()
+		if isAdult {
+			seedChannels = DefaultAdultChannelNames()
+		} else {
+			seedChannels = DefaultConventionalChannelNames()
+		}
 	}
-	if len(seedChannels) > 8 {
-		seedChannels = seedChannels[:8]
+	if page <= 0 {
+		page = 1
+	}
+
+	const batchSize = 12
+	startIdx := (page - 1) * batchSize
+	var batch []string
+	hasMoreSeeds := false
+
+	if startIdx < len(seedChannels) {
+		endIdx := startIdx + batchSize
+		if endIdx > len(seedChannels) {
+			endIdx = len(seedChannels)
+		}
+		batch = seedChannels[startIdx:endIdx]
+		hasMoreSeeds = endIdx < len(seedChannels)
+	} else if len(seedChannels) > 0 {
+		// Wrap around to earlier channels using their saved &before= historical cursors
+		wrapped := startIdx % len(seedChannels)
+		endIdx := wrapped + batchSize
+		if endIdx > len(seedChannels) {
+			endIdx = len(seedChannels)
+		}
+		batch = seedChannels[wrapped:endIdx]
+		hasMoreSeeds = page < 8
 	}
 
 	known := make(map[string]struct{}, len(seedChannels))
@@ -311,16 +372,25 @@ func DiscoverFromTGGraph(ctx context.Context, client *http.Client, tgBase, keywo
 	}
 
 	discovered := make(map[string]RawItem)
-	for _, seed := range seedChannels {
+	newCursors := make(map[string]string)
+
+	for _, seed := range batch {
 		if ctx.Err() != nil {
 			break
 		}
-		posts, _, err := ScrapeTGChannel(ctx, client, tgBase, seed, keyword, "", isAdult, ModePosts, 12)
+		seedNorm := normalizeChannelName(seed)
+		beforeID := ""
+		if cursors != nil {
+			beforeID = cursors["disc:"+seedNorm]
+		}
+		posts, oldestID, err := ScrapeTGChannel(ctx, client, tgBase, seed, keyword, beforeID, isAdult, ModePosts, 14)
 		if err != nil {
 			continue
 		}
+		if oldestID != "" && oldestID != beforeID {
+			newCursors["disc:"+seedNorm] = oldestID
+		}
 		for _, p := range posts {
-			seedNorm := normalizeChannelName(seed)
 			if _, exists := discovered[seedNorm]; !exists && strings.Contains(strings.ToLower(p.Title+"\n"+p.Snippet), strings.ToLower(keyword)) {
 				postURL := p.PostURL
 				if postURL == "" {
@@ -346,7 +416,7 @@ func DiscoverFromTGGraph(ctx context.Context, client *http.Client, tgBase, keywo
 				}
 			}
 			blob := p.Title + "\n" + p.Snippet
-			for _, m := range reTMeChannel.FindAllStringSubmatch(blob, 6) {
+			for _, m := range reTMeChannel.FindAllStringSubmatch(blob, 8) {
 				if len(m) < 2 {
 					continue
 				}
@@ -384,7 +454,7 @@ func DiscoverFromTGGraph(ctx context.Context, client *http.Client, tgBase, keywo
 					}},
 				}
 			}
-			for _, m := range reAtChannel.FindAllStringSubmatch(blob, 6) {
+			for _, m := range reAtChannel.FindAllStringSubmatch(blob, 8) {
 				if len(m) < 2 {
 					continue
 				}
@@ -422,5 +492,5 @@ func DiscoverFromTGGraph(ctx context.Context, client *http.Client, tgBase, keywo
 	for _, it := range discovered {
 		out = append(out, it)
 	}
-	return out, nil
+	return out, newCursors, hasMoreSeeds || len(newCursors) > 0
 }

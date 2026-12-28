@@ -14,7 +14,7 @@ import (
 	"pansou/service"
 )
 
-const EngineVersion = "1.1.0-miaosou"
+const EngineVersion = "1.2.0-miaosou"
 
 // T1 fast high-yield PanSou plugins used on Page 1; remaining plugins wake up on Page 2+ deep digging.
 var fastPluginSet = map[string]struct{}{
@@ -452,7 +452,8 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		}()
 	}
 
-	// 3. Web + TG Graph discovery mode
+	// 3. Web + TG Graph multi-page discovery mode
+	hasMoreDiscover := false
 	if req.Mode == ModeDiscover {
 		discoverAdult := req.AdultMode == AdultOnly
 		discoverQuery := kw
@@ -461,7 +462,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		}
 		discoverers := []struct {
 			name string
-			fn   func(context.Context, *http.Client, string, bool) ([]RawItem, error)
+			fn   func(context.Context, *http.Client, string, int, bool) ([]RawItem, error)
 		}{
 			{"discover:bing", DiscoverBing},
 			{"discover:ddg", DiscoverDuckDuckGo},
@@ -470,13 +471,13 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		}
 		for _, d := range discoverers {
 			wg.Add(1)
-			go func(name string, fn func(context.Context, *http.Client, string, bool) ([]RawItem, error)) {
+			go func(name string, fn func(context.Context, *http.Client, string, int, bool) ([]RawItem, error)) {
 				defer wg.Done()
 				defer func() {
 					doneTasks.Add(1)
 					emitProgress(name)
 				}()
-				items, err := fn(ctx, client, discoverQuery, discoverAdult)
+				items, err := fn(ctx, client, discoverQuery, page, discoverAdult)
 				if err == nil && len(items) > 0 {
 					emitBatch(name, items)
 				}
@@ -490,29 +491,61 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 				doneTasks.Add(1)
 				emitProgress("discover:tggraph")
 			}()
-			seeds := req.Channels
-			if discoverAdult {
+			var seeds []string
+			switch req.AdultMode {
+			case AdultOnly:
 				seeds = req.AdultChannels
 				if len(seeds) == 0 {
 					seeds = DefaultAdultChannelNames()
 				}
+			case AdultMixed:
+				reg := req.Channels
+				if len(reg) == 0 {
+					reg = DefaultConventionalChannelNames()
+				}
+				ad := req.AdultChannels
+				if len(ad) == 0 {
+					ad = DefaultAdultChannelNames()
+				}
+				seeds = append(append([]string{}, ad...), reg...)
+			default:
+				seeds = req.Channels
+				if len(seeds) == 0 {
+					seeds = DefaultConventionalChannelNames()
+				}
 			}
-			// Shift seed window by page so page 2+ mines deeper seed channels
-			if page > 1 && len(seeds) > 8 {
-				offset := ((page - 1) * 8) % len(seeds)
-				seeds = append(seeds[offset:], seeds[:offset]...)
+			cursorMu.Lock()
+			cursorSnap := make(map[string]string, len(nextCursors))
+			for k, v := range nextCursors {
+				cursorSnap[k] = v
 			}
-			items, err := DiscoverFromTGGraph(ctx, client, tgBase, kw, seeds, discoverAdult)
-			if err == nil && len(items) > 0 {
+			cursorMu.Unlock()
+
+			items, discCursors, moreSeeds := DiscoverFromTGGraph(ctx, client, tgBase, kw, page, cursorSnap, seeds, discoverAdult)
+			if len(discCursors) > 0 {
+				cursorMu.Lock()
+				for k, v := range discCursors {
+					nextCursors[k] = v
+				}
+				cursorMu.Unlock()
+				anyNewCursor.Store(true)
+			}
+			if moreSeeds && page < 10 {
+				hasMoreDiscover = true
+			}
+			if len(items) > 0 {
 				emitBatch("discover:tggraph", items)
 			}
 		}()
+		if page < 8 {
+			hasMoreDiscover = true
+		}
 	}
 
 	wg.Wait()
 
 	totalRaw, totalFolded, skippedSeen := agg.Stats()
-	hasMore := hasMoreChannels || hasMorePlugins || anyNewCursor.Load()
+	hasMore := hasMoreChannels || hasMorePlugins || hasMoreDiscover || anyNewCursor.Load()
 	writeSSE(w, flusher, &writeMu, "done", DoneEvent{
 		Page:        page,
 		TotalRaw:    totalRaw,

@@ -95,13 +95,20 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun hydratePresetsIfNeeded() {
-        // Automatically merge all 144 live-probed channels from embedded engine if user has fewer than 50
-        if (store.state.value.channels.size >= 50) return
+        val curState = store.state.value
+        val needsV3Refresh = curState.schemaVersion < 3 || curState.channels.size < 50
+        if (!needsV3Refresh) return
         viewModelScope.launch {
             apiClient.fetchEnginePresets(activeBaseUrl()).onSuccess { presets ->
-                val added = store.mergeSubscribedChannels(presets)
-                if (added > 0) {
-                    showToast("已自动加载 $added 个实测活跃公开频道")
+                if (curState.schemaVersion < 3 && presets.isNotEmpty()) {
+                    // Upgrade from older media-heavy presets to v1.2 software/game/adult-focused live catalog
+                    store.mutate { s -> s.copy(schemaVersion = 3, channels = presets) }
+                    showToast("已升级至 v1.2 重装活源库（共 ${presets.size} 个实测活频道）")
+                } else {
+                    val added = store.mergeSubscribedChannels(presets)
+                    if (added > 0) {
+                        showToast("已自动加载 $added 个实测活跃公开频道")
+                    }
                 }
             }
         }
