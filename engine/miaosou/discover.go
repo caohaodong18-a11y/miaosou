@@ -14,7 +14,8 @@ import (
 )
 
 var (
-	reTMeChannel = regexp.MustCompile(`(?i)https?://(?:t\.me|telegram\.me)/(?:s/)?([A-Za-z][A-Za-z0-9_]{3,31})(?:/(\d+))?`)
+	reTMeChannel = regexp.MustCompile(`(?i)(?:https?://)?(?:t\.me|telegram\.me)/(?:s/)?([A-Za-z][A-Za-z0-9_]{3,31})(?:/(\d+))?`)
+	reAtChannel  = regexp.MustCompile(`@([A-Za-z][A-Za-z0-9_]{4,31})\b`)
 	reservedTMe  = map[string]struct{}{
 		"s": {}, "joinchat": {}, "addstickers": {}, "proxy": {}, "socks": {},
 		"share": {}, "iv": {}, "login": {}, "c": {}, "boost": {}, "addlist": {},
@@ -65,9 +66,13 @@ func DiscoverBing(ctx context.Context, client *http.Client, keyword string, isAd
 	doc.Find("li.b_algo").Each(func(_ int, sel *goquery.Selection) {
 		a := sel.Find("h2 a").First()
 		href, _ := a.Attr("href")
+		cite := strings.TrimSpace(sel.Find("cite, .b_attribution").Text())
 		title := strings.TrimSpace(a.Text())
 		snippet := strings.TrimSpace(sel.Find(".b_caption p, p").First().Text())
-		ch, postURL := parseTMeTarget(href)
+		ch, postURL := parseTMeTarget(cite)
+		if ch == "" {
+			ch, postURL = parseTMeTarget(href)
+		}
 		if ch == "" {
 			ch, postURL = parseTMeTarget(sel.Text())
 		}
@@ -125,7 +130,6 @@ func DiscoverDuckDuckGo(ctx context.Context, client *http.Client, keyword string
 	doc.Find(".result").Each(func(_ int, sel *goquery.Selection) {
 		a := sel.Find("a.result__a").First()
 		href, _ := a.Attr("href")
-		// DuckDuckGo wraps links in //duckduckgo.com/l/?uddg=<encoded>
 		if parsed, err := url.Parse(href); err == nil {
 			if uddg := parsed.Query().Get("uddg"); uddg != "" {
 				href = uddg
@@ -133,7 +137,11 @@ func DiscoverDuckDuckGo(ctx context.Context, client *http.Client, keyword string
 		}
 		title := strings.TrimSpace(a.Text())
 		snippet := strings.TrimSpace(sel.Find(".result__snippet").First().Text())
+		displayURL := strings.TrimSpace(sel.Find(".result__url").First().Text())
 		ch, postURL := parseTMeTarget(href)
+		if ch == "" {
+			ch, postURL = parseTMeTarget(displayURL)
+		}
 		if ch == "" || title == "" {
 			return
 		}
@@ -159,7 +167,7 @@ func DiscoverDuckDuckGo(ctx context.Context, client *http.Client, keyword string
 	return items, nil
 }
 
-// DiscoverYandex queries Yandex for `site:t.me/s/ <keyword>` (strong coverage for niche/international resources).
+// DiscoverYandex queries Yandex for `site:t.me/s/ <keyword>`.
 func DiscoverYandex(ctx context.Context, client *http.Client, keyword string, isAdult bool) ([]RawItem, error) {
 	q := fmt.Sprintf("site:t.me/s/ %s", keyword)
 	u := "https://yandex.com/search/?text=" + url.QueryEscape(q)
@@ -285,4 +293,134 @@ func DiscoverTGStat(ctx context.Context, client *http.Client, keyword string, is
 		})
 	})
 	return items, nil
+}
+
+// DiscoverFromTGGraph mines newly referenced public @channels and t.me/ links
+// inside matching posts across seed channels — resilient against search-engine CAPTCHAs.
+func DiscoverFromTGGraph(ctx context.Context, client *http.Client, tgBase, keyword string, seedChannels []string, isAdult bool) ([]RawItem, error) {
+	if len(seedChannels) == 0 {
+		seedChannels = DefaultConventionalChannelNames()
+	}
+	if len(seedChannels) > 8 {
+		seedChannels = seedChannels[:8]
+	}
+
+	known := make(map[string]struct{}, len(seedChannels))
+	for _, s := range seedChannels {
+		known[normalizeChannelName(s)] = struct{}{}
+	}
+
+	discovered := make(map[string]RawItem)
+	for _, seed := range seedChannels {
+		if ctx.Err() != nil {
+			break
+		}
+		posts, err := ScrapeTGChannel(ctx, client, tgBase, seed, keyword, isAdult, ModePosts, 12)
+		if err != nil {
+			continue
+		}
+		for _, p := range posts {
+			seedNorm := normalizeChannelName(seed)
+			if _, exists := discovered[seedNorm]; !exists && strings.Contains(strings.ToLower(p.Title+"\n"+p.Snippet), strings.ToLower(keyword)) {
+				postURL := p.PostURL
+				if postURL == "" {
+					postURL = "https://t.me/" + seedNorm
+				}
+				discovered[seedNorm] = RawItem{
+					Title:          "@" + seedNorm + " · " + p.Title,
+					Snippet:        p.Snippet,
+					Kind:           "channel",
+					IsAdult:        isAdult,
+					Channel:        seedNorm,
+					Source:         "discover:tggraph",
+					PostURL:        postURL,
+					DiscoveredChan: seedNorm,
+					Datetime:       p.Datetime,
+					Links: []ResourceLink{{
+						Type:    "telegram",
+						URL:     postURL,
+						Source:  "discover:tggraph",
+						Channel: seedNorm,
+						PostURL: postURL,
+					}},
+				}
+			}
+			blob := p.Title + "\n" + p.Snippet
+			for _, m := range reTMeChannel.FindAllStringSubmatch(blob, 6) {
+				if len(m) < 2 {
+					continue
+				}
+				ch := normalizeChannelName(m[1])
+				if ch == "" || strings.HasSuffix(ch, "bot") {
+					continue
+				}
+				if _, bad := reservedTMe[ch]; bad {
+					continue
+				}
+				if _, exists := discovered[ch]; exists {
+					continue
+				}
+				tag := "关联发现"
+				if _, already := known[ch]; !already {
+					tag = "新频道发现"
+				}
+				chURL := "https://t.me/" + ch
+				discovered[ch] = RawItem{
+					Title:          "[" + tag + "] @" + ch,
+					Snippet:        "在 @" + seedNorm + " 的「" + truncateRunes(p.Title, 36) + "」中被提及",
+					Kind:           "channel",
+					IsAdult:        isAdult,
+					Channel:        ch,
+					Source:         "discover:tggraph",
+					PostURL:        chURL,
+					DiscoveredChan: ch,
+					Datetime:       p.Datetime,
+					Links: []ResourceLink{{
+						Type:    "telegram",
+						URL:     chURL,
+						Source:  "discover:tggraph",
+						Channel: ch,
+						PostURL: chURL,
+					}},
+				}
+			}
+			for _, m := range reAtChannel.FindAllStringSubmatch(blob, 6) {
+				if len(m) < 2 {
+					continue
+				}
+				ch := normalizeChannelName(m[1])
+				if ch == "" || strings.HasSuffix(ch, "bot") {
+					continue
+				}
+				if _, exists := discovered[ch]; exists {
+					continue
+				}
+				chURL := "https://t.me/" + ch
+				discovered[ch] = RawItem{
+					Title:          "[关联提及] @" + ch,
+					Snippet:        "在 @" + seedNorm + " 的「" + truncateRunes(p.Title, 36) + "」中被提及",
+					Kind:           "channel",
+					IsAdult:        isAdult,
+					Channel:        ch,
+					Source:         "discover:tggraph",
+					PostURL:        chURL,
+					DiscoveredChan: ch,
+					Datetime:       p.Datetime,
+					Links: []ResourceLink{{
+						Type:    "telegram",
+						URL:     chURL,
+						Source:  "discover:tggraph",
+						Channel: ch,
+						PostURL: chURL,
+					}},
+				}
+			}
+		}
+	}
+
+	out := make([]RawItem, 0, len(discovered))
+	for _, it := range discovered {
+		out = append(out, it)
+	}
+	return out, nil
 }

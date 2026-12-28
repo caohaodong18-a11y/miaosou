@@ -174,7 +174,7 @@ data class MiaoSouBackupBundle(
 
 fun defaultChannelSources(): List<ChannelSource> = listOf(
     // Media
-    ChannelSource("tgsearchers", "TG 综合资源站", "media", false, true, "综合影视动漫网盘高产频道"),
+    ChannelSource("tgsearchers7", "TG 综合资源站", "media", false, true, "综合影视动漫网盘高产频道"),
     ChannelSource("Quark_Movies", "夸克影视精选", "media", false, true, "4K/高码率夸克网盘影视"),
     ChannelSource("Aliyun_4K_Movies", "阿里4K影视", "media", false, true, "阿里云盘蓝光/4K电影剧集"),
     ChannelSource("ucquark", "UC/夸克资源库", "media", false, true, "多网盘同步影视与剧集"),

@@ -1,6 +1,7 @@
 package io.miaosou.app.engine
 
 import android.content.Context
+import android.net.ConnectivityManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,6 +69,10 @@ class EngineProcessManager(private val context: Context) {
             env["GIN_MODE"] = "release"
             env["ASYNC_PLUGIN_ENABLED"] = "true"
             env["ENABLED_PLUGINS"] = "quarksoo,quark4k,quarkres,quarktv,pansearch,hunhepan,aipan,clmao,cldi,nyaa,thepiratebay,u3c3,gying,hdmoli,libvio,dy4k,dygang,feikuai,pan365,panlian,yingso,yunso,yunsou,sousou,miosou,nsgame,xb6v,zxzj,xiaoyu,xiaokupan"
+            val sysDns = resolveSystemDnsServers()
+            if (sysDns.isNotBlank()) {
+                env["MIAOSOU_DNS"] = sysDns
+            }
             if (proxyUrl.isNotBlank()) {
                 env["MIAOSOU_PROXY"] = proxyUrl
                 env["PROXY"] = proxyUrl
@@ -106,6 +111,14 @@ class EngineProcessManager(private val context: Context) {
             _status.value = EngineStatus.STOPPED
         }
     }
+
+    private fun resolveSystemDnsServers(): String = runCatching {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return@runCatching ""
+        val active = cm.activeNetwork ?: return@runCatching ""
+        val lp = cm.getLinkProperties(active) ?: return@runCatching ""
+        lp.dnsServers.mapNotNull { it.hostAddress?.substringBefore('%') }.distinct().joinToString(",")
+    }.getOrDefault("")
 
     private fun isHealthy(): Boolean = runCatching {
         val req = Request.Builder().url("$LOCAL_BASE_URL/api/v2/health").get().build()

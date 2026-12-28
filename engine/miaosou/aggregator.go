@@ -144,6 +144,8 @@ func stableCardID(groupKey string) string {
 // FoldingAggregator incrementally filters, deduplicates, folds, and ranks incoming RawItems.
 type FoldingAggregator struct {
 	mu      sync.Mutex
+	keyword string
+	kwTerms []string
 	filter  *FilterConfig
 	cards   map[string]*FoldedCard
 	linkSet map[string]map[string]struct{} // groupKey -> set of normalized URLs
@@ -153,8 +155,22 @@ type FoldingAggregator struct {
 }
 
 // NewFoldingAggregator creates a thread-safe streaming folder.
-func NewFoldingAggregator(filter *FilterConfig) *FoldingAggregator {
+func NewFoldingAggregator(filter *FilterConfig, keyword ...string) *FoldingAggregator {
+	kw := ""
+	if len(keyword) > 0 {
+		kw = strings.ToLower(strings.TrimSpace(keyword[0]))
+	}
+	var terms []string
+	if kw != "" {
+		for _, p := range strings.Fields(kw) {
+			if p != "" {
+				terms = append(terms, p)
+			}
+		}
+	}
 	return &FoldingAggregator{
+		keyword: kw,
+		kwTerms: terms,
 		filter:  filter,
 		cards:   make(map[string]*FoldedCard, 64),
 		linkSet: make(map[string]map[string]struct{}, 64),
@@ -279,7 +295,7 @@ func (a *FoldingAggregator) Ingest(items []RawItem) []FoldedCard {
 			card.SourceCount = 1
 		}
 		card.CloudTypes = collectCloudTypes(card.Links)
-		card.Score = computeCardScore(card)
+		card.Score = computeCardScore(card, a.keyword, a.kwTerms)
 		dirtyKeys[groupKey] = struct{}{}
 	}
 
@@ -303,9 +319,31 @@ func (a *FoldingAggregator) Stats() (int, int) {
 	return a.rawCnt, len(a.cards)
 }
 
-func computeCardScore(c *FoldedCard) float64 {
-	// Reward multi-channel consensus, link diversity, and freshness
+func computeCardScore(c *FoldedCard, kw string, terms []string) float64 {
+	// Reward keyword relevance strongly so exact hits always float to the top
 	score := float64(c.SourceCount)*12.0 + float64(len(c.Links))*4.0 + float64(len(c.CloudTypes))*3.0
+	if kw != "" {
+		titleLower := strings.ToLower(c.Title)
+		snipLower := strings.ToLower(c.Snippet)
+		switch {
+		case strings.Contains(titleLower, kw):
+			score += 65.0
+		case strings.Contains(snipLower, kw):
+			score += 35.0
+		default:
+			matched := 0
+			for _, t := range terms {
+				if strings.Contains(titleLower, t) || strings.Contains(snipLower, t) {
+					matched++
+				}
+			}
+			if matched > 0 {
+				score += float64(matched) * 18.0
+			} else {
+				score -= 25.0
+			}
+		}
+	}
 	if len(c.Images) > 0 {
 		score += 2.0
 	}

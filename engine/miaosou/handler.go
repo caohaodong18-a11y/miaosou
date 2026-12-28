@@ -149,7 +149,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 	client := BuildHTTPClient(req.ProxyURL, 10*time.Second)
 	tgBase := ResolveTGBaseURL(req.TGMirror)
 	filter := NewFilterConfig(req.AdultMode, req.BlockedChannels, req.BlockedKeywords)
-	agg := NewFoldingAggregator(filter)
+	agg := NewFoldingAggregator(filter, kw)
 
 	var writeMu sync.Mutex
 	var doneTasks atomic.Int32
@@ -193,7 +193,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		totalTasks++
 	}
 	if req.Mode == ModeDiscover {
-		totalTasks += 4 // bing, ddg, yandex, tgstat
+		totalTasks += 5 // bing, ddg, yandex, tgstat, tggraph
 	}
 	if totalTasks == 0 {
 		totalTasks = 1
@@ -324,6 +324,26 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 				}
 			}(d.name, d.fn)
 		}
+		// Also mine related & newly mentioned public channels directly from TG graph
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer func() {
+				doneTasks.Add(1)
+				emitProgress("discover:tggraph")
+			}()
+			seeds := req.Channels
+			if discoverAdult {
+				seeds = req.AdultChannels
+				if len(seeds) == 0 {
+					seeds = DefaultAdultChannelNames()
+				}
+			}
+			items, err := DiscoverFromTGGraph(ctx, client, tgBase, kw, seeds, discoverAdult)
+			if err == nil && len(items) > 0 {
+				emitBatch("discover:tggraph", items)
+			}
+		}()
 	}
 
 	wg.Wait()

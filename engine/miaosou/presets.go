@@ -6,7 +6,7 @@ package miaosou
 func DefaultPresetChannels() []PresetChannel {
 	return []PresetChannel{
 		// --- Media: Film, Anime, Music, Drama ---
-		{Username: "tgsearchers", Title: "TG 综合资源站", Category: "media", Description: "综合影视动漫网盘高产频道"},
+		{Username: "tgsearchers7", Title: "TG 综合资源站", Category: "media", Description: "综合影视动漫网盘高产频道"},
 		{Username: "Quark_Movies", Title: "夸克影视精选", Category: "media", Description: "4K/高码率夸克网盘影视"},
 		{Username: "Aliyun_4K_Movies", Title: "阿里4K影视", Category: "media", Description: "阿里云盘蓝光/4K电影剧集"},
 		{Username: "ucquark", Title: "UC/夸克资源库", Category: "media", Description: "多网盘同步影视与剧集"},
