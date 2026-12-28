@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -25,6 +26,7 @@ class EngineProcessManager(private val context: Context) {
     companion object {
         const val LOCAL_PORT = 18868
         const val LOCAL_BASE_URL = "http://127.0.0.1:$LOCAL_PORT"
+        const val EXPECTED_ENGINE_VERSION = "1.3.1-miaosou"
     }
 
     private var process: Process? = null
@@ -40,9 +42,15 @@ class EngineProcessManager(private val context: Context) {
         .build()
 
     suspend fun ensureStarted(proxyUrl: String = "", tgMirror: String = "") = withContext(Dispatchers.IO) {
-        if (isHealthy()) {
+        val currentVer = probeHealthVersion()
+        if (currentVer == EXPECTED_ENGINE_VERSION) {
             _status.value = EngineStatus.READY
             return@withContext
+        }
+        if (currentVer != null) {
+            // An older engine binary survived app overwrite install; request graceful shutdown before restarting
+            requestGracefulShutdown()
+            delay(350)
         }
         _status.value = EngineStatus.STARTING
         _lastError.value = null
@@ -121,8 +129,25 @@ class EngineProcessManager(private val context: Context) {
         lp.dnsServers.mapNotNull { it.hostAddress?.substringBefore('%') }.distinct().joinToString(",")
     }.getOrDefault("")
 
-    private fun isHealthy(): Boolean = runCatching {
+    private fun isHealthy(): Boolean = probeHealthVersion() != null
+
+    private fun probeHealthVersion(): String? = runCatching {
         val req = Request.Builder().url("$LOCAL_BASE_URL/api/v2/health").get().build()
-        probeClient.newCall(req).execute().use { it.isSuccessful }
-    }.getOrDefault(false)
+        probeClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@runCatching null
+            val body = resp.body?.string().orEmpty()
+            val match = Regex(""""version"\s*:\s*"([^"]+)"""").find(body)
+            match?.groupValues?.getOrNull(1) ?: "unknown"
+        }
+    }.getOrNull()
+
+    private fun requestGracefulShutdown() {
+        runCatching {
+            val req = Request.Builder()
+                .url("$LOCAL_BASE_URL/api/v2/shutdown")
+                .post("".toRequestBody(null))
+                .build()
+            probeClient.newCall(req).execute().close()
+        }
+    }
 }

@@ -439,7 +439,7 @@ func translateQueryLLM(ctx context.Context, client *http.Client, cfg TranslatorC
 		"只输出一个合法 JSON 对象，key 严格为目标语言代码，value 为简洁精准的搜索词，不要任何额外解释。"
 	user := fmt.Sprintf("目标语言: [%s]\n原搜索词: %s", langList, kw)
 
-	content, err := callOpenAIChat(ctx, client, cfg, sys, user, 8*time.Second)
+	content, err := callOpenAIChat(ctx, client, cfg, sys, user, 15*time.Second)
 	if err != nil {
 		return nil, err
 	}
@@ -463,7 +463,7 @@ func translateCardsLLM(ctx context.Context, client *http.Client, cfg TranslatorC
 		"2. 标题(t)译成简练清晰的中文资源标题，摘要(s)译成自然通顺的中文简介（原 s 为空则输出空字符串）；\n" +
 		"3. 严格返回与输入等长的 JSON 数组 `[{\"i\":0,\"t\":\"...\",\"s\":\"...\"}]`，禁止输出多余解释。"
 	payload, _ := json.Marshal(batch)
-	content, err := callOpenAIChat(ctx, client, cfg, sys, string(payload), 14*time.Second)
+	content, err := callOpenAIChat(ctx, client, cfg, sys, string(payload), 20*time.Second)
 	if err != nil {
 		return nil, err
 	}

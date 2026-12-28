@@ -228,7 +228,8 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
                     val qSummary = res.translatedQueries.entries.joinToString(" · ") { "${it.key.uppercase()}: ${it.value}" }
                     val cardTitle = res.sampleCard.titleZh.ifBlank { res.sampleCard.title }
                     val byLabel = if (res.sampleCard.translatedBy == "ai") "AI 语境精翻" else "术语保护免费兜底"
-                    onResult("模式：$byLabel\n扩词：$qSummary\n样卡译文：$cardTitle")
+                    val errLine = if (res.llmError.isNotBlank()) "\n⚠ AI 接口返回：${res.llmError}" else ""
+                    onResult("模式：$byLabel$errLine\n扩词：${qSummary.ifBlank { "(无)" }}\n样卡译文：$cardTitle")
                 }
                 .onFailure { err ->
                     onResult("测试失败：${err.message}")

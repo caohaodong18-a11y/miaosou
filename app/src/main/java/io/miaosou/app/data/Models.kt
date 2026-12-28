@@ -88,6 +88,7 @@ data class TranslateTestRequest(
 @Serializable
 data class TranslateTestResponse(
     @SerialName("effective_mode") val effectiveMode: String = "",
+    @SerialName("llm_error") val llmError: String = "",
     @SerialName("translated_queries") val translatedQueries: Map<String, String> = emptyMap(),
     @SerialName("sample_card") val sampleCard: FoldedCard = FoldedCard(),
 )

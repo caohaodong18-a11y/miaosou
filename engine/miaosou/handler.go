@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -14,7 +15,7 @@ import (
 	"pansou/service"
 )
 
-const EngineVersion = "1.3.0-miaosou"
+const EngineVersion = "1.3.1-miaosou"
 
 // T1 fast high-yield PanSou plugins used on Page 1; remaining plugins wake up on Page 2+ deep digging.
 var fastPluginSet = map[string]struct{}{
@@ -86,6 +87,14 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService)
 			c.JSON(http.StatusOK, updated)
 		})
 
+		v2.POST("/shutdown", func(c *gin.Context) {
+			c.JSON(http.StatusOK, gin.H{"status": "shutting_down", "version": EngineVersion})
+			go func() {
+				time.Sleep(120 * time.Millisecond)
+				os.Exit(0)
+			}()
+		})
+
 		v2.POST("/translate-test", func(c *gin.Context) {
 			var body struct {
 				Keyword    string           `json:"kw"`
@@ -105,8 +114,30 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService)
 			if len(langs) == 0 {
 				langs = []string{"en", "ja", "ru"}
 			}
-			client := BuildHTTPClient(body.ProxyURL, 12*time.Second)
-			qMap := TranslateQuery(c.Request.Context(), client, body.Translator, kw, langs)
+			client := BuildHTTPClient(body.ProxyURL, 22*time.Second)
+
+			llmErr := ""
+			qMap := make(map[string]string)
+			effMode := body.Translator.effectiveMode()
+			if effMode == "llm" && body.Translator.hasLLM() {
+				res, err := translateQueryLLM(c.Request.Context(), client, body.Translator, kw, langs)
+				if err != nil {
+					llmErr = err.Error()
+					if body.Translator.Mode == "" || body.Translator.Mode == "auto" {
+						qMap = translateQueryFree(c.Request.Context(), client, kw, langs)
+					}
+				} else if res != nil {
+					qMap = res
+				}
+			} else if effMode != "off" {
+				if res := TranslateQuery(c.Request.Context(), client, body.Translator, kw, langs); res != nil {
+					qMap = res
+				}
+			}
+			if qMap == nil {
+				qMap = make(map[string]string)
+			}
+
 			sample := []FoldedCard{{
 				ID:      "test-1",
 				Title:   "Elden Ring Shadow of the Erdtree v1.16 [FitGirl Repack]",
@@ -114,7 +145,8 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService)
 			}}
 			trCards := TranslateCards(c.Request.Context(), client, body.Translator, sample)
 			c.JSON(http.StatusOK, gin.H{
-				"effective_mode":     body.Translator.effectiveMode(),
+				"effective_mode":     effMode,
+				"llm_error":          llmErr,
 				"translated_queries": qMap,
 				"sample_card":        trCards[0],
 			})
