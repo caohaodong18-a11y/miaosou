@@ -26,7 +26,7 @@ class EngineProcessManager(private val context: Context) {
     companion object {
         const val LOCAL_PORT = 18868
         const val LOCAL_BASE_URL = "http://127.0.0.1:$LOCAL_PORT"
-        const val EXPECTED_ENGINE_VERSION = "1.4.0-miaosou"
+        const val EXPECTED_ENGINE_VERSION = "1.5.0-miaosou"
     }
 
     private var process: Process? = null

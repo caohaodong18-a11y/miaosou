@@ -15,7 +15,7 @@ import (
 	"pansou/service"
 )
 
-const EngineVersion = "1.4.0-miaosou"
+const EngineVersion = "1.5.0-miaosou"
 
 // T1 fast high-yield PanSou plugins used on Page 1; remaining plugins wake up on Page 2+ deep digging.
 var fastPluginSet = map[string]struct{}{
@@ -93,6 +93,20 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, searchSvc *service.SearchService)
 				time.Sleep(120 * time.Millisecond)
 				os.Exit(0)
 			}()
+		})
+
+		v2.POST("/rpc-push", func(c *gin.Context) {
+			var req RPCPushRequest
+			if err := c.ShouldBindJSON(&req); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				return
+			}
+			msg, err := PushToDownloader(c.Request.Context(), req)
+			if err != nil {
+				c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{"status": "ok", "message": msg})
 		})
 
 		v2.POST("/translate-test", func(c *gin.Context) {
@@ -345,10 +359,18 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		return
 	}
 	if req.Mode == "" {
-		req.Mode = ModePan
+		req.Mode = ModeTelegram
+	}
+	normMode := NormalizeSearchMode(req.Mode)
+	category := strings.ToLower(strings.TrimSpace(req.Category))
+	if category == "" {
+		category = "all"
 	}
 	if req.AdultMode == "" {
 		req.AdultMode = AdultOff
+	}
+	if strings.HasPrefix(category, "adult_") && req.AdultMode == AdultOff {
+		req.AdultMode = AdultOnly
 	}
 	page := req.Page
 	if page <= 0 {
@@ -415,6 +437,7 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		SeenURLs:    req.SeenURLs,
 	})
 	chanLangMap := ChannelLangMap()
+	chanCatMap := ChannelCategoryMap()
 	var cursorMu sync.Mutex
 	nextCursors := make(map[string]string, len(req.Cursors)+16)
 	for k, v := range req.Cursors {
@@ -425,15 +448,37 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 	var sourcesHit atomic.Int32
 	var anyNewCursor atomic.Bool
 
+	filterChannelsByCategory := func(pool []string, cat string) []string {
+		if cat == "" || cat == "all" || strings.HasPrefix(cat, "adult_") {
+			return pool
+		}
+		target := cat
+		if target == "video" {
+			target = "media"
+		}
+		var matched []string
+		for _, ch := range pool {
+			c := chanCatMap[normalizeChannelName(ch)]
+			if c == target || (target == "media" && c == "general") {
+				matched = append(matched, ch)
+			}
+		}
+		if len(matched) == 0 {
+			return pool
+		}
+		return matched
+	}
+
 	var tasks []chanTask
 	hasMoreChannels := false
 
-	if req.Mode == ModePan || req.Mode == ModePosts {
+	if normMode == ModeTelegram {
 		if req.AdultMode == AdultOff || req.AdultMode == AdultMixed {
 			chs := req.Channels
 			if len(chs) == 0 {
 				chs = DefaultConventionalChannelNames()
 			}
+			chs = filterChannelsByCategory(chs, category)
 			picked, more := selectTieredChannels(chs, false, page, nextCursors, searchLangs, chanLangMap)
 			tasks = append(tasks, picked...)
 			if more {
@@ -453,11 +498,11 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		}
 	}
 
-	// Tiered PanSou plugin scheduling:
-	// Page 1 -> fast T1 plugins; Page 2 -> wake up all remaining T2 plugins (up to all 78!)
+	// Tiered PanSou plugin scheduling (Telegram/Cloud channel only):
+	// Page 1 -> fast T1 plugins; Page 2 -> wake up all remaining T2 plugins (up to all 75!)
 	var pluginsToRun []string
 	hasMorePlugins := false
-	usePlugins := req.Mode == ModePan && req.AdultMode != AdultOnly && searchSvc != nil && searchSvc.GetPluginManager() != nil
+	usePlugins := normMode == ModeTelegram && req.AdultMode != AdultOnly && searchSvc != nil && searchSvc.GetPluginManager() != nil
 	if req.PluginsEnabled != nil && !*req.PluginsEnabled {
 		usePlugins = false
 	}
@@ -488,8 +533,8 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 	if usePlugins && len(pluginsToRun) > 0 {
 		totalTasks++
 	}
-	if req.Mode == ModeDiscover {
-		totalTasks += 5 + len(translatedQueries)*4
+	if normMode == ModeTorrents {
+		totalTasks += 6 + len(translatedQueries)*3
 	}
 	if totalTasks == 0 {
 		totalTasks = 1
@@ -549,7 +594,11 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 						searchKW = q
 					}
 				}
-				items, oldestID, err := ScrapeTGChannel(ctx, client, tgBase, task.name, searchKW, task.beforeMsgID, task.isAdult, req.Mode, req.MaxPerChannel)
+				scrapeMode := ModePosts
+				if req.Mode == ModePan {
+					scrapeMode = ModePan
+				}
+				items, oldestID, err := ScrapeTGChannel(ctx, client, tgBase, task.name, searchKW, task.beforeMsgID, task.isAdult, scrapeMode, req.MaxPerChannel)
 				if err == nil {
 					cursorMu.Lock()
 					if oldestID != "" && oldestID != task.beforeMsgID {
@@ -611,11 +660,9 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 		}()
 	}
 
-	// 3. Open Multi-Language Meta-Engines (Knaben, Nyaa, Sukebei, FitGirl, GitHub, Rutor) + TG Graph
-	//    Runs in full for ModeDiscover, AND also boosts ModePan when foreign languages or AdultOnly are active!
+	// 3. Open Multi-Language Torrents & Vertical Engines (strictly separated into ModeTorrents)
 	hasMoreDiscover := false
-	runOpenMeta := req.Mode == ModeDiscover || (req.Mode == ModePan && (len(searchLangs) > 0 || req.AdultMode != AdultOff))
-	if runOpenMeta {
+	if normMode == ModeTorrents {
 		type openQuery struct {
 			lang  string
 			query string
@@ -626,7 +673,6 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 				queries = append(queries, openQuery{lang: lang, query: q})
 			}
 		}
-		// Pick best English-like query for EN-centric engines (FitGirl, GitHub)
 		enQuery := kw
 		if q := strings.TrimSpace(translatedQueries["en"]); q != "" {
 			enQuery = q
@@ -651,7 +697,6 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 			}()
 		}
 
-		// Knaben (1337x, TPB, RuTracker, TorrentGalaxy, Nyaa): run for EN/JA/RU or orig
 		knabenRan := make(map[string]struct{})
 		for _, lq := range queries {
 			q := strings.TrimSpace(lq.query)
@@ -664,91 +709,47 @@ func handleStreamSearch(c *gin.Context, searchSvc *service.SearchService, req St
 			knabenRan[strings.ToLower(q)] = struct{}{}
 			qCopy, lCopy := q, lq.lang
 			launchOpen("open:knaben:"+lCopy, func() ([]RawItem, error) {
-				return SearchKnaben(ctx, client, qCopy, page, req.AdultMode)
+				return SearchKnaben(ctx, client, qCopy, page, req.AdultMode, category)
 			})
-			if req.AdultMode != AdultOnly {
+			if req.AdultMode != AdultOnly && !strings.HasPrefix(category, "adult_") {
 				launchOpen("open:nyaa:"+lCopy, func() ([]RawItem, error) {
-					return SearchNyaaRSS(ctx, client, qCopy, page, false)
+					return SearchNyaaRSS(ctx, client, qCopy, page, false, category)
 				})
 			}
-			if req.AdultMode == AdultMixed || req.AdultMode == AdultOnly {
+			if req.AdultMode == AdultMixed || req.AdultMode == AdultOnly || strings.HasPrefix(category, "adult_") {
 				launchOpen("open:sukebei:"+lCopy, func() ([]RawItem, error) {
-					return SearchNyaaRSS(ctx, client, qCopy, page, true)
+					return SearchNyaaRSS(ctx, client, qCopy, page, true, category)
 				})
 			}
 		}
 
-		if req.AdultMode != AdultOnly {
-			launchOpen("open:fitgirl", func() ([]RawItem, error) {
-				return SearchFitGirl(ctx, client, enQuery, page)
-			})
-			if req.Mode == ModeDiscover {
+		if req.AdultMode != AdultOnly && !strings.HasPrefix(category, "adult_") {
+			if category == "all" || category == "games" {
+				launchOpen("open:fitgirl", func() ([]RawItem, error) {
+					return SearchFitGirl(ctx, client, enQuery, page)
+				})
+				launchOpen("open:dodi", func() ([]RawItem, error) {
+					return SearchWPGames(ctx, client, "DODI", "dodi-repacks.site", enQuery, page)
+				})
+				launchOpen("open:steamrip", func() ([]RawItem, error) {
+					return SearchWPGames(ctx, client, "SteamRIP", "steamrip.com", enQuery, page)
+				})
+			}
+			if category == "all" || category == "software" {
 				launchOpen("open:github", func() ([]RawItem, error) {
 					return SearchGitHubRepos(ctx, client, enQuery, page)
 				})
+				if page == 1 {
+					launchOpen("open:fdroid", func() ([]RawItem, error) {
+						return SearchFDroid(ctx, client, enQuery)
+					})
+				}
 			}
-			if ruQuery != "" {
+			if ruQuery != "" && (category == "all" || category == "games" || category == "software") {
 				launchOpen("open:rutor:ru", func() ([]RawItem, error) {
 					return SearchRutor(ctx, client, ruQuery, page)
 				})
 			}
-		}
-
-		if req.Mode == ModeDiscover {
-			discoverAdult := req.AdultMode == AdultOnly
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				defer func() {
-					doneTasks.Add(1)
-					emitProgress("discover:tggraph")
-				}()
-				var seeds []string
-				switch req.AdultMode {
-				case AdultOnly:
-					seeds = req.AdultChannels
-					if len(seeds) == 0 {
-						seeds = DefaultAdultChannelNames()
-					}
-				case AdultMixed:
-					reg := req.Channels
-					if len(reg) == 0 {
-						reg = DefaultConventionalChannelNames()
-					}
-					ad := req.AdultChannels
-					if len(ad) == 0 {
-						ad = DefaultAdultChannelNames()
-					}
-					seeds = append(append([]string{}, ad...), reg...)
-				default:
-					seeds = req.Channels
-					if len(seeds) == 0 {
-						seeds = DefaultConventionalChannelNames()
-					}
-				}
-				cursorMu.Lock()
-				cursorSnap := make(map[string]string, len(nextCursors))
-				for k, v := range nextCursors {
-					cursorSnap[k] = v
-				}
-				cursorMu.Unlock()
-
-				items, discCursors, moreSeeds := DiscoverFromTGGraphMultiLang(ctx, client, tgBase, kw, translatedQueries, chanLangMap, page, cursorSnap, seeds, discoverAdult)
-				if len(discCursors) > 0 {
-					cursorMu.Lock()
-					for k, v := range discCursors {
-						nextCursors[k] = v
-					}
-					cursorMu.Unlock()
-					anyNewCursor.Store(true)
-				}
-				if moreSeeds && page < 10 {
-					hasMoreDiscover = true
-				}
-				if len(items) > 0 {
-					emitBatch("discover:tggraph", items)
-				}
-			}()
 		}
 		if page < 8 {
 			hasMoreDiscover = true

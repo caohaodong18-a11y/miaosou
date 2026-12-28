@@ -82,6 +82,20 @@ func ChannelLangMap() map[string]string {
 	return out
 }
 
+// ChannelCategoryMap returns a lowercase-username -> category map ("software", "games", "media", "books", "audio", "adult").
+func ChannelCategoryMap() map[string]string {
+	presets := DefaultPresetChannels()
+	out := make(map[string]string, len(presets))
+	for _, p := range presets {
+		cat := p.Category
+		if cat == "" {
+			cat = "general"
+		}
+		out[normalizeChannelName(p.Username)] = cat
+	}
+	return out
+}
+
 // DefaultAdKeywords lists common gambling / scam / forced-join spam markers stripped automatically.
 var DefaultAdKeywords = []string{
 	"澳门新葡京",

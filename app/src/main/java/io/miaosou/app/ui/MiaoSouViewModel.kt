@@ -9,6 +9,8 @@ import io.miaosou.app.data.ChannelHealthInfo
 import io.miaosou.app.data.DoneEventData
 import io.miaosou.app.data.FoldedCard
 import io.miaosou.app.data.ProgressEventData
+import io.miaosou.app.data.RpcPushPayload
+import io.miaosou.app.data.SearchCategory
 import io.miaosou.app.data.SearchMode
 import io.miaosou.app.data.SortOrder
 import io.miaosou.app.data.StreamEvent
@@ -37,7 +39,8 @@ private data class DigSession(
 
 data class SearchUiState(
     val query: String = "",
-    val mode: SearchMode = SearchMode.PAN,
+    val mode: SearchMode = SearchMode.TELEGRAM,
+    val category: SearchCategory = SearchCategory.ALL,
     val adultMode: AdultMode = AdultMode.OFF,
     val sortOrder: SortOrder = SortOrder.RELEVANCE,
     val selectedCloudFilter: String = "all",
@@ -81,8 +84,8 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
         bootEngineIfNeeded()
     }
 
-    private fun sessionKey(kw: String, mode: SearchMode, adult: AdultMode, langs: List<String>): String =
-        "${kw.trim().lowercase()}|${mode.apiValue}|${adult.apiValue}|${langs.sorted().joinToString(",")}"
+    private fun sessionKey(kw: String, mode: SearchMode, cat: SearchCategory, adult: AdultMode, langs: List<String>): String =
+        "${kw.trim().lowercase()}|${mode.apiValue}|${cat.apiValue}|${adult.apiValue}|${langs.sorted().joinToString(",")}"
 
     fun bootEngineIfNeeded() {
         val s = store.state.value
@@ -101,17 +104,16 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
 
     private fun hydratePresetsIfNeeded() {
         val curState = store.state.value
-        val needsV4Refresh = curState.schemaVersion < 4 || curState.channels.size < 180
-        if (!needsV4Refresh) return
+        val needsV5Refresh = curState.schemaVersion < 5 || curState.channels.size < 300
+        if (!needsV5Refresh) return
         viewModelScope.launch {
             apiClient.fetchEnginePresets(activeBaseUrl()).onSuccess { presets ->
-                if (curState.schemaVersion < 4 && presets.isNotEmpty()) {
-                    // Upgrade to v1.3 multi-community multi-language catalog while preserving user-added channels
+                if (curState.schemaVersion < 5 && presets.isNotEmpty()) {
                     val presetKeys = presets.map { it.username.lowercase() }.toSet()
                     val customKept = curState.channels.filter { !presetKeys.contains(it.username.lowercase()) && it.category != "media" }
                     val merged = presets + customKept
-                    store.mutate { s -> s.copy(schemaVersion = 4, channels = merged) }
-                    showToast("已升级至 v1.3 跨社区多语种源库（共 ${merged.size} 个实测活源）")
+                    store.mutate { s -> s.copy(schemaVersion = 5, channels = merged) }
+                    showToast("已升级至 v1.5 超广度活源库（共 ${merged.size} 个实测活源）")
                 } else {
                     val added = store.mergeSubscribedChannels(presets)
                     if (added > 0) {
@@ -144,17 +146,68 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setMode(mode: SearchMode) {
-        _searchUi.update { it.copy(mode = mode, selectedCloudFilter = "all") }
+        _searchUi.update { it.copy(mode = mode, selectedCloudFilter = "all", selectedLangFilter = "all") }
+        if (_searchUi.value.query.isNotBlank()) {
+            executeSearch(forceReset = false)
+        }
+    }
+
+    fun setCategory(category: SearchCategory) {
+        val nextAdult = if (category.isAdultOnly && _searchUi.value.adultMode == AdultMode.OFF) {
+            AdultMode.ONLY
+        } else {
+            _searchUi.value.adultMode
+        }
+        _searchUi.update { it.copy(category = category, adultMode = nextAdult) }
         if (_searchUi.value.query.isNotBlank()) {
             executeSearch(forceReset = false)
         }
     }
 
     fun setAdultMode(mode: AdultMode) {
-        _searchUi.update { it.copy(adultMode = mode) }
+        val curCat = _searchUi.value.category
+        val nextCat = if (mode == AdultMode.OFF && curCat.isAdultOnly) SearchCategory.ALL else curCat
+        _searchUi.update { it.copy(adultMode = mode, category = nextCat) }
         showToast(mode.shortHint)
         if (_searchUi.value.query.isNotBlank()) {
             executeSearch(forceReset = false)
+        }
+    }
+
+    fun saveRpcConfig(clientType: String, endpoint: String, secret: String, username: String, password: String) {
+        store.mutate {
+            it.copy(
+                rpcClientType = clientType,
+                rpcEndpoint = endpoint.trim(),
+                rpcSecret = secret.trim(),
+                rpcUsername = username.trim(),
+                rpcPassword = password,
+            )
+        }
+        showToast("离线下载器 RPC 配置已保存")
+    }
+
+    fun pushLinkToRpc(url: String, title: String = "") {
+        val s = store.state.value
+        if (s.rpcEndpoint.isBlank()) {
+            showToast("请先在「设置 → 远程离线下载器」填写 Aria2 或 qBittorrent 地址")
+            return
+        }
+        viewModelScope.launch {
+            showToast("正在推送至 ${if (s.rpcClientType == "qbittorrent") "qBittorrent" else "Aria2"}…")
+            apiClient.pushToRpc(
+                activeBaseUrl(),
+                RpcPushPayload(
+                    clientType = s.rpcClientType,
+                    endpoint = s.rpcEndpoint,
+                    secret = s.rpcSecret,
+                    username = s.rpcUsername,
+                    password = s.rpcPassword,
+                    url = url,
+                    title = title,
+                ),
+            ).onSuccess { msg -> showToast(msg) }
+                .onFailure { err -> showToast("离线推送失败：${err.message}") }
         }
     }
 
@@ -255,7 +308,7 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
 
         val currentUi = _searchUi.value
         val langs = store.state.value.searchLanguages
-        val key = sessionKey(kw, currentUi.mode, currentUi.adultMode, langs)
+        val key = sessionKey(kw, currentUi.mode, currentUi.category, currentUi.adultMode, langs)
         if (forceReset) {
             sessions.remove(key)
         }
@@ -278,7 +331,7 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
     fun resetCurrentKeyword() {
         val ui = _searchUi.value
         if (ui.query.isBlank()) return
-        sessions.remove(sessionKey(ui.query, ui.mode, ui.adultMode, store.state.value.searchLanguages))
+        sessions.remove(sessionKey(ui.query, ui.mode, ui.category, ui.adultMode, store.state.value.searchLanguages))
         showToast("已重置游标，回到最新第 1 页")
         runSearchPage(kw = ui.query.trim(), appendToExisting = false)
     }
@@ -290,7 +343,7 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
         }
 
         val langs = store.state.value.searchLanguages
-        val key = sessionKey(kw, currentUi.mode, currentUi.adultMode, langs)
+        val key = sessionKey(kw, currentUi.mode, currentUi.category, currentUi.adultMode, langs)
         val session = if (appendToExisting) {
             sessions.getOrPut(key) { DigSession() }
         } else {
@@ -325,6 +378,7 @@ class MiaoSouViewModel(application: Application) : AndroidViewModel(application)
             val payload = StreamRequestPayload(
                 kw = kw,
                 mode = currentUi.mode.apiValue,
+                category = currentUi.category.apiValue,
                 adultMode = currentUi.adultMode.apiValue,
                 page = nextPage,
                 cursors = session.cursors,

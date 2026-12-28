@@ -63,6 +63,23 @@ class MiaoSouApiClient {
             }
         }
 
+    suspend fun pushToRpc(baseUrl: String, payload: RpcPushPayload): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val url = "${baseUrl.trimEnd('/')}/api/v2/rpc-push"
+                val body = json.encodeToString(payload).toRequestBody(jsonMediaType)
+                val req = Request.Builder().url(url).post(body).build()
+                client.newCall(req).execute().use { resp ->
+                    val raw = resp.body?.string().orEmpty()
+                    val parsed = runCatching { json.decodeFromString<RpcPushResponse>(raw) }.getOrNull()
+                    if (!resp.isSuccessful) {
+                        error(parsed?.error?.ifBlank { null } ?: "HTTP ${resp.code}")
+                    }
+                    parsed?.message?.ifBlank { null } ?: "推送成功"
+                }
+            }
+        }
+
     suspend fun testTranslation(baseUrl: String, reqBody: TranslateTestRequest): Result<TranslateTestResponse> =
         withContext(Dispatchers.IO) {
             runCatching {

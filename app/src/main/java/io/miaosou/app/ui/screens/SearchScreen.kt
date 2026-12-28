@@ -44,21 +44,30 @@ import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,8 +87,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.miaosou.app.data.AdultMode
 import io.miaosou.app.data.FoldedCard
 import io.miaosou.app.data.ResourceLink
+import io.miaosou.app.data.SearchCategory
 import io.miaosou.app.data.SearchLanguage
 import io.miaosou.app.data.SearchMode
 import io.miaosou.app.data.SortOrder
@@ -105,7 +116,7 @@ private val cloudFilterOptions = listOf(
     "direct" to "直链",
 )
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
     val c = MiaoTheme.colors
@@ -117,6 +128,7 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
     val engineStatus by vm.engineStatus.collectAsState()
 
     var longPressedCard by remember { mutableStateOf<FoldedCard?>(null) }
+    var detailCard by remember { mutableStateOf<FoldedCard?>(null) }
 
     val bookmarkedIds = remember(appState.bookmarks) { appState.bookmarks.map { it.id }.toSet() }
 
@@ -195,9 +207,8 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                     if (ui.query.isEmpty()) {
                         Text(
                             text = when (ui.mode) {
-                                SearchMode.PAN -> "搜电影、动漫、软件、无损音乐、网盘或磁力…"
-                                SearchMode.POSTS -> "搜 TG 公开频道完整原帖、APK 直链、教程…"
-                                SearchMode.DISCOVER -> "全网聚合（Knaben/Nyaa/Sukebei/FitGirl/GitHub/Rutor/TG）…"
+                                SearchMode.TELEGRAM -> "搜 Telegram 公开频道网盘、APK、直链与原帖…"
+                                SearchMode.TORRENTS -> "搜全网种子与开放站（Knaben/Nyaa/Sukebei/FitGirl/DODI/SteamRIP/GitHub/Rutor）…"
                             },
                             color = c.inkMuted,
                             fontSize = 14.sp,
@@ -249,7 +260,7 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
 
         Spacer(Modifier.height(8.dp))
 
-        // Three-in-One Mode Switcher + Multi-language Pills (syncs across Pan, Posts & Discover)
+        // Two Primary Channels (Telegram | Torrents) + Multi-language Pills
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -278,6 +289,31 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                     label = "回到最新",
                     selected = false,
                     onClick = { vm.resetCurrentKeyword() },
+                )
+            }
+        }
+
+        // Pre-search Category Routing Bar (unlocks 5 adult sub-categories when AdultMode != OFF)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val cats = remember(ui.adultMode) {
+                when (ui.adultMode) {
+                    AdultMode.OFF -> SearchCategory.entries.filter { !it.isAdultOnly }
+                    AdultMode.ONLY -> listOf(SearchCategory.ALL) + SearchCategory.entries.filter { it.isAdultOnly }
+                    AdultMode.MIXED -> SearchCategory.entries
+                }
+            }
+            cats.forEach { cat ->
+                ZineFilterPill(
+                    label = cat.label,
+                    selected = ui.category == cat,
+                    onClick = { vm.setCategory(cat) },
                 )
             }
         }
@@ -442,10 +478,12 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                     FoldedResultStickerCard(
                         card = card,
                         isBookmarked = bookmarkedIds.contains(card.id),
+                        blurAdultImages = appState.blurAdultImages,
                         onBookmark = {
                             val saved = vm.store.toggleBookmark(card)
                             vm.showToast(if (saved) "已加入本地收藏夹" else "已取消收藏")
                         },
+                        onOpenDetail = { detailCard = card },
                         onSubscribeChannel = { ch ->
                             vm.subscribeDiscoveredChannel(ch, isAdult = card.isAdult)
                         },
@@ -455,6 +493,7 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                             vm.showToast(tip)
                         },
                         onOpenUrl = { url -> openExternalUrl(context, url, vm) },
+                        onPushRpc = { url -> vm.pushLinkToRpc(url, card.titleZh.ifBlank { card.title }) },
                     )
                 }
 
@@ -493,6 +532,76 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // Card Detail ModalBottomSheet (full bilingual text, clear HD gallery, all links + RPC push)
+    val sheetCard = detailCard
+    if (sheetCard != null) {
+        ModalBottomSheet(
+            onDismissRequest = { detailCard = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = c.cardBg,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = sheetCard.titleZh.ifBlank { sheetCard.title },
+                    color = c.inkPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Black,
+                )
+                if (sheetCard.titleZh.isNotBlank() && !sheetCard.title.equals(sheetCard.titleZh, ignoreCase = true)) {
+                    Text(text = sheetCard.title, color = c.inkMuted, fontSize = 12.sp)
+                }
+                if (sheetCard.badges.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        sheetCard.badges.forEach { b ->
+                            BadgeChip(text = b, bg = c.accentPrimary.copy(alpha = 0.25f), fg = c.inkPrimary)
+                        }
+                    }
+                }
+                if (sheetCard.images.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        sheetCard.images.forEach { imgUrl ->
+                            AsyncImage(
+                                model = imgUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(width = 200.dp, height = 140.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .border(1.5.dp, c.stickerBorder, RoundedCornerShape(10.dp)),
+                            )
+                        }
+                    }
+                }
+                val bodyText = sheetCard.snippetZh.ifBlank { sheetCard.snippet }
+                if (bodyText.isNotBlank()) {
+                    Text(text = bodyText, color = c.inkSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                }
+                sheetCard.links.take(10).forEach { lk ->
+                    LinkActionRow(
+                        link = lk,
+                        onCopy = { txt, tip ->
+                            copyToClipboard(context, txt)
+                            vm.showToast(tip)
+                        },
+                        onOpenUrl = { url -> openExternalUrl(context, url, vm) },
+                        onPushRpc = { url -> vm.pushLinkToRpc(url, sheetCard.titleZh.ifBlank { sheetCard.title }) },
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
             }
         }
     }
@@ -560,16 +669,20 @@ fun SearchScreen(vm: MiaoSouViewModel, isWide: Boolean) {
 private fun FoldedResultStickerCard(
     card: FoldedCard,
     isBookmarked: Boolean,
+    blurAdultImages: Boolean,
     onBookmark: () -> Unit,
+    onOpenDetail: () -> Unit,
     onSubscribeChannel: (String) -> Unit,
     onLongClick: () -> Unit,
     onCopy: (String, String) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onPushRpc: (String) -> Unit,
 ) {
     val c = MiaoTheme.colors
     var expanded by remember(card.id) { mutableStateOf(card.links.size <= 1) }
     val hasTranslation = card.titleZh.isNotBlank()
     var showOriginal by remember(card.id) { mutableStateOf(false) }
+    var imageUnblurred by remember(card.id) { mutableStateOf(false) }
     val displayTitle = if (hasTranslation && !showOriginal) card.titleZh else card.title
     val displaySnippet = if (hasTranslation && !showOriginal && card.snippetZh.isNotBlank()) card.snippetZh else card.snippet
 
@@ -640,6 +753,9 @@ private fun FoldedResultStickerCard(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onOpenDetail, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Rounded.Info, contentDescription = "详情", tint = c.inkMuted, modifier = Modifier.size(18.dp))
+                    }
                     IconButton(onClick = onBookmark, modifier = Modifier.size(28.dp)) {
                         Icon(
                             imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
@@ -704,6 +820,59 @@ private fun FoldedResultStickerCard(
                 }
             }
 
+            // Smart extracted platform / version / JAV-code sticker badges
+            if (card.badges.isNotEmpty()) {
+                Spacer(Modifier.height(5.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    card.badges.forEach { badge ->
+                        BadgeChip(
+                            text = badge,
+                            bg = if (card.isAdult) c.adultRose.copy(alpha = 0.22f) else c.accentSecondary.copy(alpha = 0.22f),
+                            fg = c.inkPrimary,
+                        )
+                    }
+                }
+            }
+
+            // Cover / Thumbnail preview with 18+ anti-embarrassment Gaussian blur mask
+            if (card.images.isNotEmpty()) {
+                Spacer(Modifier.height(7.dp))
+                val shouldBlur = card.isAdult && blurAdultImages && !imageUnblurred
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(128.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, c.stickerBorder.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                        .clickable {
+                            if (shouldBlur) imageUnblurred = true else onOpenDetail()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = card.images.first(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(if (shouldBlur) Modifier.blur(18.dp) else Modifier),
+                    )
+                    if (shouldBlur) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.Black.copy(alpha = 0.65f))
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(Icons.Rounded.Visibility, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                            Text("18+ 防社死模糊 · 点击预览", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
             // Snippet
             if (displaySnippet.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
@@ -762,7 +931,7 @@ private fun FoldedResultStickerCard(
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     card.links.take(8).forEach { lk ->
-                        LinkActionRow(link = lk, onCopy = onCopy, onOpenUrl = onOpenUrl)
+                        LinkActionRow(link = lk, onCopy = onCopy, onOpenUrl = onOpenUrl, onPushRpc = onPushRpc)
                     }
                     if (card.postUrl.isNotBlank()) {
                         Row(
@@ -793,6 +962,7 @@ private fun LinkActionRow(
     link: ResourceLink,
     onCopy: (String, String) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onPushRpc: (String) -> Unit,
 ) {
     val c = MiaoTheme.colors
     Row(
@@ -844,7 +1014,15 @@ private fun LinkActionRow(
                 onClick = { onOpenUrl(link.url) },
                 modifier = Modifier.size(30.dp),
             ) {
-                Icon(Icons.Rounded.OpenInNew, contentDescription = "打开", tint = c.accentCyan, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.OpenInNew, contentDescription = "唤起本地App", tint = c.accentCyan, modifier = Modifier.size(16.dp))
+            }
+            if (link.type.equals("magnet", ignoreCase = true) || link.url.startsWith("magnet:") || link.url.endsWith(".torrent")) {
+                IconButton(
+                    onClick = { onPushRpc(link.url) },
+                    modifier = Modifier.size(30.dp),
+                ) {
+                    Icon(Icons.Rounded.CloudUpload, contentDescription = "推送离线下载", tint = c.emeraldOk, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }

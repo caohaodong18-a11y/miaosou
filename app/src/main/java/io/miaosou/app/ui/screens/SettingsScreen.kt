@@ -62,6 +62,11 @@ fun SettingsScreen(vm: MiaoSouViewModel, isWide: Boolean) {
     var transModel by remember(state.translatorModel) { mutableStateOf(state.translatorModel) }
     var transResults by remember(state.translateResults) { mutableStateOf(state.translateResults) }
     var transTestOutput by remember { mutableStateOf<String?>(null) }
+    var rpcType by remember(state.rpcClientType) { mutableStateOf(state.rpcClientType) }
+    var rpcEndpoint by remember(state.rpcEndpoint) { mutableStateOf(state.rpcEndpoint) }
+    var rpcSecret by remember(state.rpcSecret) { mutableStateOf(state.rpcSecret) }
+    var rpcUser by remember(state.rpcUsername) { mutableStateOf(state.rpcUsername) }
+    var rpcPass by remember(state.rpcPassword) { mutableStateOf(state.rpcPassword) }
 
     val exportFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -139,6 +144,20 @@ fun SettingsScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                         color = c.inkSecondary,
                         fontSize = 12.5.sp,
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("18+ 成人卡片配图防社死模糊", color = c.inkPrimary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                            Text("开启后 18+ 卡片缩略图默认高斯模糊，点图片或进详情才清晰显示", color = c.inkMuted, fontSize = 11.5.sp)
+                        }
+                        Switch(
+                            checked = state.blurAdultImages,
+                            onCheckedChange = { blur -> vm.store.mutate { it.copy(blurAdultImages = blur) } },
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -326,6 +345,66 @@ fun SettingsScreen(vm: MiaoSouViewModel, isWide: Boolean) {
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
                         )
+                    }
+                }
+            }
+        }
+
+        // 2.8 Remote Offline Downloader RPC (Aria2 / qBittorrent)
+        item {
+            StickerCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("远程离线下载器（Aria2 / qBittorrent）", color = c.inkPrimary, fontWeight = FontWeight.ExtraBold)
+                    Text("配置后，磁力/直链行点「云推送」图标即可一键发送给家中 NAS / 电脑离线下载", color = c.inkMuted, fontSize = 11.5.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ZineFilterPill(
+                            label = "Aria2 JSON-RPC",
+                            selected = rpcType == "aria2",
+                            onClick = { rpcType = "aria2" },
+                        )
+                        ZineFilterPill(
+                            label = "qBittorrent WebUI",
+                            selected = rpcType == "qbittorrent",
+                            onClick = { rpcType = "qbittorrent" },
+                        )
+                    }
+                    OutlinedTextField(
+                        value = rpcEndpoint,
+                        onValueChange = { rpcEndpoint = it },
+                        label = { Text(if (rpcType == "aria2") "Aria2 RPC 地址" else "qBittorrent WebUI 地址") },
+                        placeholder = { Text(if (rpcType == "aria2") "http://192.168.1.10:6800/jsonrpc" else "http://192.168.1.10:8080") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (rpcType == "aria2") {
+                        OutlinedTextField(
+                            value = rpcSecret,
+                            onValueChange = { rpcSecret = it },
+                            label = { Text("RPC Secret 密钥（可选）") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = rpcUser,
+                            onValueChange = { rpcUser = it },
+                            label = { Text("qBittorrent 用户名") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = rpcPass,
+                            onValueChange = { rpcPass = it },
+                            label = { Text("qBittorrent 密码") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Button(
+                        onClick = { vm.saveRpcConfig(rpcType, rpcEndpoint, rpcSecret, rpcUser, rpcPass) },
+                        colors = ButtonDefaults.buttonColors(containerColor = c.accentPrimary, contentColor = c.onAccentPrimary),
+                    ) {
+                        Text("保存离线下载配置", fontWeight = FontWeight.Black)
                     }
                 }
             }

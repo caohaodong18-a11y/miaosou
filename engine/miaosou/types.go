@@ -2,14 +2,32 @@ package miaosou
 
 import "time"
 
-// SearchMode defines the three core search modes of MiaoSou.
+// SearchMode defines the two primary channels of MiaoSou v1.5+:
+//   - telegram: Telegram public channels + PanSou cloud-drive plugins (strictly separated from torrents)
+//   - torrents: Open multi-language torrent & vertical resource engines
+// Legacy values ("pan", "posts", "discover") remain accepted for backwards compatibility.
 type SearchMode string
 
 const (
-	ModePan      SearchMode = "pan"      // Cloud drive / magnet resources (TG channels + PanSou plugins)
-	ModePosts    SearchMode = "posts"    // Raw Telegram public posts (software, direct links, discussions, images)
-	ModeDiscover SearchMode = "discover" // Web discovery + TG graph channel discovery
+	ModeTelegram SearchMode = "telegram"
+	ModeTorrents SearchMode = "torrents"
+	// Legacy aliases
+	ModePan      SearchMode = "pan"
+	ModePosts    SearchMode = "posts"
+	ModeDiscover SearchMode = "discover"
 )
+
+// NormalizeSearchMode maps legacy modes onto the two clean channels.
+func NormalizeSearchMode(m SearchMode) SearchMode {
+	switch m {
+	case ModeTorrents, ModeDiscover:
+		return ModeTorrents
+	case ModeTelegram, ModePan, ModePosts, "":
+		return ModeTelegram
+	default:
+		return ModeTelegram
+	}
+}
 
 // AdultMode models the tri-state adult content toggle:
 //   - off   (default): strictly conventional channels & plugins only
@@ -27,6 +45,7 @@ const (
 type StreamRequest struct {
 	Keyword         string            `json:"kw"`
 	Mode            SearchMode        `json:"mode"`
+	Category        string            `json:"category,omitempty"` // "all"|"software"|"games"|"video"|"books"|"audio"|"adult_anime"|"adult_games"|"adult_manga"|"adult_jav"|"adult_cosplay"
 	AdultMode       AdultMode         `json:"adult_mode"`
 	Page            int               `json:"page,omitempty"`             // 1-based deep-digging page
 	Cursors         map[string]string `json:"cursors,omitempty"`          // channel -> oldest msgId for &before=
@@ -73,6 +92,7 @@ type RawItem struct {
 	Tags           []string
 	Size           string
 	Seeders        int
+	Category       string
 	Datetime       time.Time
 	DiscoveredChan string // populated in discover mode for 1-tap "+ Add Source"
 }
@@ -91,8 +111,10 @@ type FoldedCard struct {
 	IsAdult        bool           `json:"is_adult"`
 	PrimaryChannel string         `json:"primary_channel,omitempty"`
 	SourceSite     string         `json:"source_site,omitempty"`
+	Category       string         `json:"category,omitempty"`
 	Size           string         `json:"size,omitempty"`
 	Seeders        int            `json:"seeders,omitempty"`
+	Badges         []string       `json:"badges,omitempty"`
 	Channels       []string       `json:"channels"`
 	Sources        []string       `json:"sources"`
 	SourceCount    int            `json:"source_count"`

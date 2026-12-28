@@ -56,8 +56,8 @@ func buildMagnetFromHash(hash, title string) string {
 }
 
 // SearchKnaben queries Knaben v1 meta-search JSON API (aggregates 1337x, TPB, RuTracker, TorrentGalaxy, Nyaa, etc.)
-// with native pagination, seeders, exact byte size, and strict adult isolation.
-func SearchKnaben(ctx context.Context, client *http.Client, keyword string, page int, adultMode AdultMode) ([]RawItem, error) {
+// with native pagination, category routing, seeders, exact byte size, and strict adult isolation.
+func SearchKnaben(ctx context.Context, client *http.Client, keyword string, page int, adultMode AdultMode, category string) ([]RawItem, error) {
 	if page <= 0 {
 		page = 1
 	}
@@ -71,8 +71,21 @@ func SearchKnaben(ctx context.Context, client *http.Client, keyword string, page
 		"hide_unsafe":     false,
 		"hide_xxx":        adultMode == AdultOff,
 	}
-	if adultMode == AdultOnly {
+	if adultMode == AdultOnly || strings.HasPrefix(category, "adult_") {
 		reqObj["categories"] = []int{5000000}
+	} else {
+		switch category {
+		case "software":
+			reqObj["categories"] = []int{4000000}
+		case "games":
+			reqObj["categories"] = []int{4001000, 4002000}
+		case "video":
+			reqObj["categories"] = []int{2000000, 3000000, 6000000}
+		case "books":
+			reqObj["categories"] = []int{9000000}
+		case "audio":
+			reqObj["categories"] = []int{1000000}
+		}
 	}
 	payload, _ := json.Marshal(reqObj)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.knaben.org/v1", bytes.NewReader(payload))
@@ -173,6 +186,7 @@ func SearchKnaben(ctx context.Context, client *http.Client, keyword string, page
 			Channel:    origin,
 			Source:     "open:knaben:" + origin,
 			SourceSite: origin,
+			Category:   category,
 			PostURL:    h.Details,
 			Links:      links,
 			Size:       sizeStr,
@@ -184,18 +198,42 @@ func SearchKnaben(ctx context.Context, client *http.Client, keyword string, page
 }
 
 // SearchNyaaRSS queries either Nyaa.si (conventional anime/games/software/books) or
-// Sukebei.nyaa.si (strictly adult: hentai, 3D, doujinshi, JAV/FC2, eroge/galgame) with native pagination.
-func SearchNyaaRSS(ctx context.Context, client *http.Client, keyword string, page int, sukebeiAdult bool) ([]RawItem, error) {
+// Sukebei.nyaa.si (strictly adult: hentai, 3D, doujinshi, JAV/FC2, eroge/galgame) with native pagination & category routing.
+func SearchNyaaRSS(ctx context.Context, client *http.Client, keyword string, page int, sukebeiAdult bool, category string) ([]RawItem, error) {
 	if page <= 0 {
 		page = 1
 	}
 	host := "nyaa.si"
 	siteLabel := "Nyaa"
+	catParam := "0_0"
 	if sukebeiAdult {
 		host = "sukebei.nyaa.si"
 		siteLabel = "Sukebei"
+		switch category {
+		case "adult_anime":
+			catParam = "1_1"
+		case "adult_games":
+			catParam = "1_3"
+		case "adult_manga":
+			catParam = "1_4"
+		case "adult_jav":
+			catParam = "2_2"
+		case "adult_cosplay":
+			catParam = "2_1"
+		}
+	} else {
+		switch category {
+		case "video":
+			catParam = "1_0"
+		case "software", "games":
+			catParam = "6_2"
+		case "books":
+			catParam = "3_0"
+		case "audio":
+			catParam = "2_0"
+		}
 	}
-	u := fmt.Sprintf("https://%s/?page=rss&q=%s&p=%d", host, url.QueryEscape(keyword), page)
+	u := fmt.Sprintf("https://%s/?page=rss&c=%s&q=%s&p=%d", host, catParam, url.QueryEscape(keyword), page)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err
@@ -275,6 +313,7 @@ func SearchNyaaRSS(ctx context.Context, client *http.Client, keyword string, pag
 			Channel:    siteLabel,
 			Source:     "open:" + strings.ToLower(siteLabel),
 			SourceSite: siteLabel,
+			Category:   category,
 			PostURL:    it.GUID,
 			Links:      links,
 			Size:       strings.TrimSpace(it.Size),
@@ -496,6 +535,7 @@ func SearchRutor(ctx context.Context, client *http.Client, keyword string, page 
 			Channel:    "Rutor",
 			Source:     "open:rutor",
 			SourceSite: "Rutor",
+			Category:   "games",
 			PostURL:    detailURL,
 			Links: []ResourceLink{{
 				Type:    "magnet",
@@ -508,5 +548,132 @@ func SearchRutor(ctx context.Context, client *http.Client, keyword string, page 
 			Datetime: time.Now(),
 		})
 	})
+	return out, nil
+}
+
+// SearchWPGames queries WordPress JSON APIs of DODI Repacks or SteamRIP for PC cracked/pre-installed games.
+func SearchWPGames(ctx context.Context, client *http.Client, siteLabel, baseHost, keyword string, page int) ([]RawItem, error) {
+	if page <= 0 {
+		page = 1
+	}
+	u := fmt.Sprintf("https://%s/wp-json/wp/v2/posts?search=%s&per_page=8&page=%d", baseHost, url.QueryEscape(keyword), page)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%s status %d", siteLabel, resp.StatusCode)
+	}
+	var posts []struct {
+		Date    string `json:"date"`
+		Link    string `json:"link"`
+		Title   struct{ Rendered string } `json:"title"`
+		Content struct{ Rendered string } `json:"content"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&posts); err != nil {
+		return nil, err
+	}
+	var out []RawItem
+	for _, p := range posts {
+		title := html.UnescapeString(strings.TrimSpace(reHTMLStripper.ReplaceAllString(p.Title.Rendered, "")))
+		if title == "" {
+			continue
+		}
+		var links []ResourceLink
+		for _, m := range reMagnetHref.FindAllString(p.Content.Rendered, 2) {
+			links = append(links, ResourceLink{
+				Type:    "magnet",
+				URL:     html.UnescapeString(m),
+				Source:  "open:" + strings.ToLower(siteLabel),
+				PostURL: p.Link,
+			})
+		}
+		if p.Link != "" {
+			links = append(links, ResourceLink{
+				Type:    "direct",
+				URL:     p.Link,
+				Source:  "open:" + strings.ToLower(siteLabel),
+				PostURL: p.Link,
+			})
+		}
+		dt, _ := time.Parse("2006-01-02T15:04:05", p.Date)
+		out = append(out, RawItem{
+			Title:      title,
+			Snippet:    siteLabel + " 官方 PC 破解游戏发布页",
+			Kind:       "pan",
+			IsAdult:    false,
+			Channel:    siteLabel,
+			Source:     "open:" + strings.ToLower(siteLabel),
+			SourceSite: siteLabel,
+			Category:   "games",
+			PostURL:    p.Link,
+			Links:      links,
+			Datetime:   dt,
+		})
+	}
+	return out, nil
+}
+
+// SearchFDroid queries F-Droid open-source Android app catalog API.
+func SearchFDroid(ctx context.Context, client *http.Client, keyword string) ([]RawItem, error) {
+	u := fmt.Sprintf("https://search.f-droid.org/api/search_apps?q=%s", url.QueryEscape(keyword))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("fdroid status %d", resp.StatusCode)
+	}
+	var parsed struct {
+		Apps []struct {
+			Name    string `json:"name"`
+			Summary string `json:"summary"`
+			URL     string `json:"url"`
+			Icon    string `json:"icon"`
+		} `json:"apps"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 512<<10)).Decode(&parsed); err != nil {
+		return nil, err
+	}
+	limit := len(parsed.Apps)
+	if limit > 8 {
+		limit = 8
+	}
+	out := make([]RawItem, 0, limit)
+	for _, a := range parsed.Apps[:limit] {
+		if a.Name == "" || a.URL == "" {
+			continue
+		}
+		var imgs []string
+		if a.Icon != "" {
+			imgs = []string{a.Icon}
+		}
+		out = append(out, RawItem{
+			Title:      a.Name + " [F-Droid APK]",
+			Snippet:    strings.TrimSpace(a.Summary),
+			Kind:       "post",
+			IsAdult:    false,
+			Channel:    "F-Droid",
+			Source:     "open:fdroid",
+			SourceSite: "F-Droid",
+			Category:   "software",
+			PostURL:    a.URL,
+			Images:     imgs,
+			Links:      []ResourceLink{{Type: "direct", URL: a.URL, Source: "open:fdroid", PostURL: a.URL}},
+			Datetime:   time.Now(),
+		})
+	}
 	return out, nil
 }

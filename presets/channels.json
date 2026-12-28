@@ -1,7 +1,7 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "updated_at": "2026-12-29",
-  "description": "MiaoSou v1.3.0 strictly-audited multi-community multi-language Telegram live channel catalog (software/APK cracks, PC/Switch games, full-spectrum adult isolated, lean flagship media).",
+  "description": "MiaoSou v1.5.0 ultra-broad strictly-audited multi-language live Telegram channel catalog.",
   "channels": [
     {
       "username": "abskoop",
@@ -40,6 +40,24 @@
       "description": "🛡 Каталог безопасных mod'ов для Android. Только для ознакомления РЕКЛАМА: 👤 @AlexTheStrann"
     },
     {
+      "username": "android_its",
+      "title": "Android разработка",
+      "category": "software",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "все о Android разработке @itchannels_telegram - 🔥 лучшие it каналы @ai_machinelearning_big"
+    },
+    {
+      "username": "AndroidThemes",
+      "title": "Android Themes Channel",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Android Themes for all&#33; If you'd like to see your Android theme featured here or learn"
+    },
+    {
       "username": "ANiK555_Mods",
       "title": "👽 🅐︎🅝︎🅘︎🅚︎555 Mods",
       "category": "software",
@@ -47,6 +65,15 @@
       "is_adult": false,
       "tier": 1,
       "description": "📢 For Paid Ads/Promotion: @ANiK555_bot Disclaimer: https://telegra.ph/DISCLAIMER-03-06-50 "
+    },
+    {
+      "username": "anixart",
+      "title": "Anixart – Официальный канал",
+      "category": "software",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Anixart – это мобильное приложение, которое поможет вам ознакомиться с самыми разнообразны"
     },
     {
       "username": "app_revanced",
@@ -157,6 +184,15 @@
       "lang": "zh"
     },
     {
+      "username": "BlenderUniverse",
+      "title": "Blender: Free Universe",
+      "category": "software",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Аддоны, ассеты, модели, шейдеры, уроки, курсы и т.д. Бесплатно, как и сам Blender. Blender"
+    },
+    {
       "username": "BlueDragonStormMOD",
       "title": "小雾内核主频道O_o",
       "category": "software",
@@ -182,6 +218,24 @@
       "tier": 1,
       "description": "泡泡一個由嗶咔漫畫其中一位官方為了學習 📚 而建立的聊天室APP。這APP是嗶咔聊天室的加強版本，那位官方為了學習 📚 會繼續努力完善泡泡這個聊天室APP。 歡迎大家加入",
       "lang": "zh"
+    },
+    {
+      "username": "cool_scripts",
+      "title": "Cool Scripts",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "QuanX, Loon, Surge, JsBox, Pythonista, Scriptable, Shortcuts等脚本分享"
+    },
+    {
+      "username": "cyberlootfree",
+      "title": "Cyber//Loot",
+      "category": "software",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Игровая добыча каждый день. Бесплатные раздачи, скидки, моды, порты и новости из мира игр "
     },
     {
       "username": "daily5kong",
@@ -220,6 +274,15 @@
       "lang": "zh"
     },
     {
+      "username": "desktopThemes",
+      "title": "Telegram Desktop Themes",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "android Themes @themeChannel ________ submit themes @S4Support How to create: t.me/desktop"
+    },
+    {
       "username": "duobaogg",
       "title": "多宝集团分红公告",
       "category": "software",
@@ -256,6 +319,15 @@
       "lang": "zh"
     },
     {
+      "username": "FlClash",
+      "title": "FlClash Channel",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "The official channel of the FlClash github: https://github.com/chen08209/FlClash group: ht"
+    },
+    {
       "username": "Free_Group",
       "title": "免費資源網",
       "category": "software",
@@ -263,6 +335,24 @@
       "tier": 1,
       "description": "https://free.com.tw/ 免費資源網成立於 2006 年，累積超過 7000 篇免費軟體、App 與線上工具等七大主題的圖文教學與心得，專注分享實用且值得",
       "lang": "zh"
+    },
+    {
+      "username": "freepikuz_pro",
+      "title": "👑 Freepik + Envato Premium 👑",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "👇 Premium Files 👇 📑 Copy The Link from https://ru.freepik.com/ 🔍 Search THE LINK from Chan"
+    },
+    {
+      "username": "freeudemycourses4uall",
+      "title": "Udemy Courses Free",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Premium UDEMY Courses Promo Codes, Legit and freeway. Visit: https://coursekingdom.xyz For"
     },
     {
       "username": "fuck_coolapk",
@@ -335,6 +425,24 @@
       "tier": 1,
       "description": "@GitGuy_bot 需要私信提醒的先关注下机器人并使用/start命令，之后可以收到私聊信息！左下角有所有项目汇总小程序。或者加入 https://t.me/GitB",
       "lang": "zh"
+    },
+    {
+      "username": "googlecameraport",
+      "title": "Google Camera (GCam) Port Updates",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Notification channel for new apks posted on https://www.celsoazevedo.com/files/android/goo"
+    },
+    {
+      "username": "hacker_news_feed",
+      "title": "Hacker News",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Top stories from https://news.ycombinator.com (with 150+ score) Contribute to the developm"
     },
     {
       "username": "haibaozhizuo11",
@@ -445,6 +553,15 @@
       "lang": "zh"
     },
     {
+      "username": "IsisWatch",
+      "title": "ISIS Watch",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "This channel publishes daily updates on banned terrorist content. Report content via the i"
+    },
+    {
       "username": "jailbreakdepot",
       "title": "越狱插件仓库",
       "category": "software",
@@ -499,6 +616,24 @@
       "lang": "zh"
     },
     {
+      "username": "ksc666",
+      "title": "Android Software Hub",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
+    },
+    {
+      "username": "ksunext",
+      "title": "KernelSU Next",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "A Kernel-based root solution for Android devices. (Next experimental branch) https://githu"
+    },
+    {
       "username": "kuaisoupd",
       "title": "快搜官方公告",
       "category": "software",
@@ -515,6 +650,15 @@
       "tier": 1,
       "description": "分享免费资源，实用软件、开源项目、网站工具。 📢 广告投放: @CXXPQ 📮 投稿私信: @SXJQR_BOT 💬 交流群组: @ZYSHARES",
       "lang": "zh"
+    },
+    {
+      "username": "LetITFlyW",
+      "title": "LetITFly News",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "@LetITFly 的频道，主题包括但不限于 Android、Windows、Web、消费电子相关，吹水为主。 愿各位始终享有足够的信息渠道，在心情好有意愿的时候能够做想做的事情。"
     },
     {
       "username": "lihaiba",
@@ -535,6 +679,15 @@
       "lang": "zh"
     },
     {
+      "username": "linuxacademiya",
+      "title": "Linux Academy",
+      "category": "software",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Admin - @workakkk РКН: clck.ru/3FmvFv #VRHSZ"
+    },
+    {
       "username": "linuxdotcn",
       "title": "Linux中国",
       "category": "software",
@@ -542,6 +695,15 @@
       "tier": 1,
       "description": "Linux 中国官方 Telegram 频道",
       "lang": "zh"
+    },
+    {
+      "username": "linuxgram",
+      "title": "Linuxgram 🐧",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "News and info from the Linux world 🐧 📨 linuxgr4m@gmail.com 📨 💸 If you want to support Linu"
     },
     {
       "username": "liteapks_official",
@@ -607,6 +769,15 @@
       "lang": "zh"
     },
     {
+      "username": "masterdnsvpn",
+      "title": "MasterDnsVPN",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "🌐 Github: https://github.com/masterking32/MasterDnsVPN 💬 Group: https://t.me/MasterDnsVPNG"
+    },
+    {
       "username": "matchasu",
       "title": "Matcha",
       "category": "software",
@@ -614,6 +785,15 @@
       "tier": 1,
       "description": "24元包年 高速大流量 官网 https://matcha.fo",
       "lang": "zh"
+    },
+    {
+      "username": "mathongo_2025",
+      "title": "JEE 2025: MathonGo Official Channel",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Official Channel of MathonGo for JEE 2025 aspirants Free App for Math Lectures: https://bi"
     },
     {
       "username": "mdan_channel",
@@ -697,6 +877,33 @@
       "lang": "zh"
     },
     {
+      "username": "nagram_channel",
+      "title": "Nagram",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "The official channel of the Nagram messenger. Related groups and channels: Chat @nagram_gr"
+    },
+    {
+      "username": "nekoupdates",
+      "title": "Nekogram",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "The official channel of the Nekogram. Discussion: @NekoChat Чат: @NekoChatRU 讨论: @NekoChat"
+    },
+    {
+      "username": "nicegramapp",
+      "title": "Nicegram",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Professional Telegram client for Teams & Business Download Nicegram for iOS & Android, PC:"
+    },
+    {
       "username": "niubimokuai",
       "title": "牛逼模块",
       "category": "software",
@@ -722,6 +929,15 @@
       "tier": 1,
       "description": " Limited-Time Free https://oodata.net",
       "lang": "zh"
+    },
+    {
+      "username": "otakuovh",
+      "title": "InkStory & HexNovels",
+      "category": "software",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Официальный телеграм-канал сайтов inkstory.net и hexnovels.me Фидбек Android-приложения: h"
     },
     {
       "username": "otp_channel",
@@ -787,6 +1003,24 @@
       "lang": "zh"
     },
     {
+      "username": "popMODS",
+      "title": "𝗽𝗼𝗽𝗠𝗢𝗗𝗦",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "⚠️ DISCLAIMER ⚠️ popMODS does NOT host, distribute, or share any modifications, pirated so"
+    },
+    {
+      "username": "premium_ebooks",
+      "title": "Bookishfrenzy | Premium Ebooks and Audiobooks",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "🔵 Request your favourite ebooks 👉 @Premiumebooksbot (please search in channel for book bef"
+    },
+    {
       "username": "projectXtls",
       "title": "Project X Channel",
       "category": "software",
@@ -830,6 +1064,15 @@
       "tier": 1,
       "description": "这里有关于一些主流网络代理APP的内容，群内不定时抽奖，欢迎订阅，进群 如果因盗版代理软件被封禁，请在购买正版后，凭购买凭证解封",
       "lang": "zh"
+    },
+    {
+      "username": "QuanXNews",
+      "title": "Quantumult X News",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "此频道用于发布 Quantumult、Quantumult X 相关资讯 下载: https://apps.apple.com/app/id1443988620 反馈: suppo"
     },
     {
       "username": "QukanMovie",
@@ -886,6 +1129,15 @@
       "description": "欢迎来到二手 🐴 ，发布/求购请使用投稿机器人(TelegramMini APP) @sec_horse_bot 如果出现投稿被拒绝的情况请参照投稿规则 https://t.me/"
     },
     {
+      "username": "ShadowrocketNews",
+      "title": "Shadowrocket News",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Shadowrocket 只有iOS/iPadOS/tvOS 版本. 讨论群组: @ShadowrocketApp App Store下载链接: https://apps.appl"
+    },
+    {
       "username": "shsougf",
       "title": "瞬搜 @shsou · 官方公告",
       "category": "software",
@@ -904,6 +1156,15 @@
       "lang": "zh"
     },
     {
+      "username": "SlipNet_app",
+      "title": "SlipNet",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "https://github.com/anonvector/SlipNet"
+    },
+    {
       "username": "sngxpost",
       "title": "少年歌行观望中",
       "category": "software",
@@ -911,6 +1172,15 @@
       "tier": 1,
       "description": "观测全网有趣的项目/资源/教程，拿来吧是我的了",
       "lang": "zh"
+    },
+    {
+      "username": "soundboundofficial",
+      "title": "Soundbound official",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Presenting Music the way it Should be &#33; Official Group: https://t.me/SoundboundCommuni"
     },
     {
       "username": "SYJQNEWS",
@@ -929,6 +1199,15 @@
       "tier": 1,
       "description": "本频道会发点有趣的软件之类的玩意，更新很慢。 而初衷就是假如我设备格式化后，可以快速通过这个频道东山再起，软件琳琅满目。 我还有一个主要工作是【 t.me/talu3D ",
       "lang": "zh"
+    },
+    {
+      "username": "TAndroidAPK",
+      "title": "Telegram APKs for Android",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Official channel for Telegram Android APKs. You can also download them here: https://teleg"
     },
     {
       "username": "technical_with_love",
@@ -985,6 +1264,24 @@
       "lang": "zh"
     },
     {
+      "username": "tiktokinfosite",
+      "title": "omar-thing website",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "The best free TikTok tools — high quality, no bs 🐾 🐾"
+    },
+    {
+      "username": "TikTokModCloud",
+      "title": "TikTokModCloud 2.0",
+      "category": "software",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "🇷🇺 Русский чат @TikTokModRussianChat 🌏 English chat @TikTokModGlobalChat 🇨🇳 中文交流 @TikTokMo"
+    },
+    {
       "username": "tosstf",
       "title": "折腾App探索｜推荐·频道",
       "category": "software",
@@ -1010,6 +1307,24 @@
       "tier": 1,
       "description": "分享实用软件、便捷工具、在线网站、开源项目 商务合作联系： @HEWKen_bot",
       "lang": "zh"
+    },
+    {
+      "username": "udemycoursesfree",
+      "title": "Udemy Courses Free",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Premium Udemy Courses Promo Codes, Legit and freeway. For course publishers use @UdemyCour"
+    },
+    {
+      "username": "udemyforu",
+      "title": "FREE Courses | Udemy FREE",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Discover daily free and 100% off Udemy courses-join for instant access to top-rated IT, so"
     },
     {
       "username": "Unreal_Engine_Free",
@@ -1138,6 +1453,15 @@
       "lang": "zh"
     },
     {
+      "username": "XrayUI",
+      "title": "Xray UI",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "https://donate.sanaei.dev https://donate.alireza0.dev https://github.com/MHSanaei/3x-ui ht"
+    },
+    {
       "username": "xyxyspace",
       "title": "乱七八糟的储物箱",
       "category": "software",
@@ -1264,6 +1588,15 @@
       "description": "THE BEST MODS FOR ANDROID. Games & Apps – 100% Safe 🌐 Web: https://apkvision.org 💵 Ads: @c"
     },
     {
+      "username": "AyraProject",
+      "title": "Ayra's Project Channel",
+      "category": "games",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "This channel will post anything for my project Including open source project, rom, apps, p"
+    },
+    {
       "username": "ClashR_for_Windows_Channel",
       "title": "Clash for Windows 汉化公告板",
       "category": "games",
@@ -1300,6 +1633,15 @@
       "lang": "zh"
     },
     {
+      "username": "GameCentrala",
+      "title": "Game Central Channel",
+      "category": "games",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "📝 Description 🎮 Welcome to GameCentral — the hub for gamers worldwide. 💾 Discuss PC, conso"
+    },
+    {
       "username": "githubtrending",
       "title": "GitHub Trends",
       "category": "games",
@@ -1309,6 +1651,15 @@
       "lang": "en"
     },
     {
+      "username": "hostmonit",
+      "title": "HostMonit-全球主机补货通知",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "website: https://stock.hostmonit.com 补货机器人: https://t.me/hostmaid_bot 全球主机信息推送： https://t."
+    },
+    {
       "username": "LDAPK",
       "title": "零度资源分享-破解软件/游戏分享",
       "category": "games",
@@ -1316,6 +1667,15 @@
       "tier": 1,
       "description": "零度分享社是你喜欢的福利破解软件大全！分享精品软件、绅士游戏、破解VPN等内容. 广告/投稿/反馈 @LDZYW",
       "lang": "zh"
+    },
+    {
+      "username": "liyuans",
+      "title": "Leonn的博客",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "主要内容为低价主机资源，会掺杂频道主个人兴趣的内容，如电子垃圾、游戏、生活、时事等。 本频道原创消息遵循 CC-BY-4.0 协议。 投稿bot: @liyuansContribu"
     },
     {
       "username": "LRepacks",
@@ -1336,6 +1696,15 @@
       "lang": "zh"
     },
     {
+      "username": "officialandropalace",
+      "title": "AndroPalace",
+      "category": "games",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "AndroPalace is best known for its Amazing Android MOD Apps and Games."
+    },
+    {
       "username": "PCGamesFreeDownload",
       "title": "PC Games And all platform games free",
       "category": "games",
@@ -1352,6 +1721,24 @@
       "tier": 1,
       "description": "Free pc game all available join fast",
       "lang": "en"
+    },
+    {
+      "username": "pdalife_official",
+      "title": "PDALIFE Official",
+      "category": "games",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Игры и программы на Андроид и iOS (только лучшие); Интересные новости из мира технологий; "
+    },
+    {
+      "username": "playsales",
+      "title": "Google Play限免信息",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "不定时推介Play Store上的限免游戏，应用喵。尽量保证推荐信息的质量喵～ 由于促销限免有时效性，失效了你别找我喵～ 货币：美金 (其他区域可能没有促销喵 #Android #"
     },
     {
       "username": "ps4_pkg_games",
@@ -1372,6 +1759,24 @@
       "lang": "zh"
     },
     {
+      "username": "rvalue_daily",
+      "title": "rvalue的生草日常",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "(可能位于火星的)大 草 原(? @rvalue_official 的个人channel 你以为是草图channel, 其实是日常channel哒&#33;( 本channel可能"
+    },
+    {
+      "username": "SteamNy",
+      "title": "你有一个打折需要了解",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "可知： + 24 小时制（GMT/UTC+8）（0:00 - 23:59） + 含义 ᵀ 频道内跳转 ᙆ 副频道跳转 + 遵循格式 + 链接（尽量源头） + 浏览以 PC 端为佳 "
+    },
+    {
       "username": "switch_games_nsp",
       "title": "switch games nsp",
       "category": "games",
@@ -1388,6 +1793,24 @@
       "is_adult": false,
       "tier": 1,
       "description": "Welcome to Switch Planet, everything about Emulators and ROMs will be here Official websit"
+    },
+    {
+      "username": "TestFlightX",
+      "title": "TestFlightX",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Sharing TestFlight links available for download. Join & post to group @testflightR if you'"
+    },
+    {
+      "username": "TFGames",
+      "title": "TestFlight Games",
+      "category": "games",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": ""
     },
     {
       "username": "TGshuiqun",
@@ -1426,6 +1849,15 @@
       "description": "VisualNovel 研究社 (Visual Novel Kenkyu Club) 群组: https://t.me/+vIoZMjanZfYzNTc9 资源频道： @gal_p"
     },
     {
+      "username": "Vwyxrd",
+      "title": "追尾游戏热点",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "能聊与玩游戏真是太好了！ 发一发喜欢得消息，游戏为主，其余分享！ 也要有时间发空，远望宇宙。 发与分享喜欢，知与游玩游戏。 聊与分享折扣，追尾游戏热点。 + 群组 @SteamTG"
+    },
+    {
       "username": "zhiyuanfxs",
       "title": "纸鸢分享社-破解软件|游戏分享",
       "category": "games",
@@ -1444,6 +1876,51 @@
       "description": "主机百科的主机类信息分享频道。 主机百科： https://zhujiwiki.com 投稿/广告等请私聊： https://t.me/t66y_net"
     },
     {
+      "username": "ArtificialIntelligencedl",
+      "title": "Artificial Intelligence",
+      "category": "books",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Artificial Intelligence admin - @haarrp @itchannels_telegram - 🔥 best it channels @ai_mach"
+    },
+    {
+      "username": "books_englishhh",
+      "title": "Rust Books",
+      "category": "books",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "книги для всех Rust разработчиков"
+    },
+    {
+      "username": "booksmania",
+      "title": "Books Mania",
+      "category": "books",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "To Contact: @english_mania_bot Instagram: https://bit.ly/30jmjXN Twitter: https://bit.ly/3"
+    },
+    {
+      "username": "BooksThief",
+      "title": "@BooksThief",
+      "category": "books",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 1,
+      "description": "You ask what we do? .. Looting libraries for life lessons Snatching brilliance from the pa"
+    },
+    {
+      "username": "english_forprogrammers",
+      "title": "Английский для программистов",
+      "category": "books",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "admin @haarrp @itchannels_telegram - 🔥 лучшие ит-каналы @ai_machinelearning_big_data - маш"
+    },
+    {
       "username": "free_ebooks_pdfs",
       "title": "FREE EBOOKS, MAGZINES & PDF'S",
       "category": "books",
@@ -1453,6 +1930,24 @@
       "description": "🔆 Ebooks ( Fictional, Non Fictional) 🔆 Magzines 🔆 Comics 🔆 Useful PDF's 🔆 Cheatsheets 📧 Fo"
     },
     {
+      "username": "itchannels_telegram",
+      "title": "IT channels | каталог IT каналов",
+      "category": "books",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "по всем вопросам @haarrp @ai_machinelearning_big_data -ML @ArtificialIntelligencedl -AI @d"
+    },
+    {
+      "username": "KaiPanshare",
+      "title": "电子书资源分享 📚",
+      "category": "books",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "📚 每天分享全格式电子书 商务合作 👉 @Kai_xiaoer_bot 不接任何灰黑产、金融支付、博彩类广告"
+    },
+    {
       "username": "Lemaned1314",
       "title": "Lemaned的宝藏书屋（轻小说书库）",
       "category": "books",
@@ -1460,6 +1955,15 @@
       "is_adult": false,
       "tier": 1,
       "description": "分享各种有趣的轻小说"
+    },
+    {
+      "username": "memes_prog",
+      "title": "IT мемы | Мемы программиста",
+      "category": "books",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "По всем вопросам- @haarrp @itchannels_telegram - 🔥 лучшие ит-каналы @ai_machinelearning_bi"
     },
     {
       "username": "PicACG",
@@ -1480,6 +1984,15 @@
       "description": "📚 Python библиотека admin - @workakkk @ai_machinelearning_big_data - машинное обучение @pr"
     },
     {
+      "username": "Remanga",
+      "title": "ReManga | РеМанга - самый лучший сайт по манге&#",
+      "category": "books",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "Заявление о регистрации канала https://www.gosuslugi.ru/snet/67c6cf2bd0f339346a5b4a3d Кана"
+    },
+    {
       "username": "sharebooks4you",
       "title": "电子书/听书/期刊/课程资源",
       "category": "books",
@@ -1487,6 +2000,15 @@
       "tier": 1,
       "description": "商务 @msgmenow_bot 搜书 @sharing_books4u 导航 https://t.me/sharebooks4you/7",
       "lang": "zh"
+    },
+    {
+      "username": "sqlhub",
+      "title": "Data Science. SQL hub",
+      "category": "books",
+      "lang": "ru",
+      "is_adult": false,
+      "tier": 1,
+      "description": "По всем вопросам- @workakkk @itchannels_telegram - 🔥 лучшие ит-каналы @ai_machinelearning_"
     },
     {
       "username": "tongtiange",
@@ -1507,6 +2029,51 @@
       "description": "收的高质量的BDrip #动漫 #动漫频道 #anime #二次元 漫画频道： t.me/comicsacg"
     },
     {
+      "username": "dianying4K",
+      "title": "4K影视屋(分屋）-蓝光无损电影",
+      "category": "audio",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "广告建议 @pinuo_bot"
+    },
+    {
+      "username": "MovieAnywhere",
+      "title": "电影爱好者",
+      "category": "audio",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "影迷交流： https://t.me/Moviemarket_group 音乐库 https://t.me/MusicSharePlatform 网络资源共享 https://t."
+    },
+    {
+      "username": "netflix_bus",
+      "title": "Telegram合租频道【Netflix,Disney,HBO,Prim,Spotify,Tid",
+      "category": "audio",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 1,
+      "description": "奈飞小铺官网： https://ihezu.fun 万人售后群： https://t.me/joinchat/V2Qxg-u4XncM3F9m 合作联系： @biggermer"
+    },
+    {
+      "username": "aboutrss",
+      "title": "ALL About RSS",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "关于 #RSS 技术的 #应用 #周边 #介绍 #方法 #教程 #指南 #讨论 #观点 #技巧 RSS = Really Simple Syndication / Rich Sit"
+    },
+    {
+      "username": "AdbAppControl_En",
+      "title": "ADB AppControl 🚀 (English)",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Official ADB AppControl channel. Can do almost everything you dreamed about with android a"
+    },
+    {
       "username": "apcports2",
       "title": "APC - Android Ports Cloud",
       "category": "software",
@@ -1514,6 +2081,96 @@
       "is_adult": false,
       "tier": 2,
       "description": "Discussion Group https://t.me/apcportsdiscuss MIUI , ColorOS , Oxygen , Samsung One UI , A"
+    },
+    {
+      "username": "AppleSpyder",
+      "title": " Apple Spyder 果蛛 🕷️",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "由 @Hackl0us 开发的 Apple 监控服务，可以监控以下服务： * 正式版 / 测试版软件更新 * AirPods 固件更新与撤回 * 🇨🇳 中国大陆 / 🇺🇸 美区 /"
+    },
+    {
+      "username": "argustask",
+      "title": "Argus",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Argus is a fast, modern, information-rich task manager for Windows. Release announcements "
+    },
+    {
+      "username": "AS215355_NOC",
+      "title": "ALICE NOTICE",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "root@ALICE:~# tail -f /var/log/notice.log [2023-10-23 00:00:00] ALICE Networks — Official "
+    },
+    {
+      "username": "awesome_collection",
+      "title": "Awesome Collection",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "程序、设计、工具资源收集 - Collections of materials to review with or just some cool websites. 个人频道：t."
+    },
+    {
+      "username": "awesomeopensource",
+      "title": "每日 AWESOME 观察",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "💥 每日更新分享最炫酷的开源项目 如果你觉得这里内容很棒，能否将这个频道分享给你的其他朋友，非常感谢 反馈 @EEYHN 投稿 @awesomeopensource_bot 搜索 "
+    },
+    {
+      "username": "awesomeRSSHub",
+      "title": "RSSHub News",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "🍰 Everything is RSSible This channel will include: - #RSSHubCore updates - #RSSHub route u"
+    },
+    {
+      "username": "Ayuuu_Release",
+      "title": "Ayuuu Releases",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Small usefull APK's and Websites (for educational purposes only) Github - https://github.c"
+    },
+    {
+      "username": "beautifultgtheme",
+      "title": "那些好看的Tg主题",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "分享一些好看的Telegram主题 大部分是Android,官方 如果你需要TgX、IOS、或PC桌面版的主题，请联系我，我尽量做 友情链接: https://t.me/kanka"
+    },
+    {
+      "username": "betterxcloud",
+      "title": "Better xCloud",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "https://better-xcloud.github.io"
+    },
+    {
+      "username": "BlackThemeTG",
+      "title": "Telegram Theme | تم تلگرام",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Telegram Themes تم تلگرام Android • Desktop • TelegramX «فراتر از زیبایی؛ جایی که کیفیت مع"
     },
     {
       "username": "cherrylink_channel",
@@ -1525,6 +2182,15 @@
       "description": "Cherry VPN，超高带宽，4K视频稳定秒开。 使用新一代加密协议，隐私保护，稳定高速，看视频无痕不卡顿。 全客户端支持，一个账号，全端加速，iOS，Android，windo"
     },
     {
+      "username": "clashprojects",
+      "title": "Clash Projects &#33;&#33;",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Building things that work (mostly). Github - https://github.com/ajisth69 Discussion - @cla"
+    },
+    {
       "username": "danog_blog",
       "title": "Daniil Gentili",
       "category": "software",
@@ -1532,6 +2198,33 @@
       "is_adult": false,
       "tier": 2,
       "description": "Senior software artisan with a vast experience working on complex high-performance systems"
+    },
+    {
+      "username": "DataScienceArchive",
+      "title": "Data Science Archive",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "小熊猫的个人工具收纳箱，还包括一些零碎的笔记，大概会有这些： * 有趣/有价值/SOTA的会议论文和代码分享 * 自然语言处理，计算机视觉，语音信号领域进展 * Kaggle 和其"
+    },
+    {
+      "username": "designer_news",
+      "title": "Designer News / Dribbble / Behance",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Top news and projects from https://dribbble.com and https://www.behance.net Contribute to "
+    },
+    {
+      "username": "dnstt_xyz",
+      "title": "DNSTT XYZ",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Multi-platform dnstt client for restricted networks like Iran, China, Russia or maybe your"
     },
     {
       "username": "flixquestapp",
@@ -1579,6 +2272,33 @@
       "description": "应用分享 群组： https://t.me/+RDKqoTmhCmd2Q8g-"
     },
     {
+      "username": "iOSUpdates",
+      "title": "iOS Releases",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "iOS, TvOS and watchOS signing status updates. This channel will notify you when apple star"
+    },
+    {
+      "username": "iptvnator",
+      "title": "IPTVnator",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "IPTVnator Community – A free, open-source IPTV player for managing playlists and streaming"
+    },
+    {
+      "username": "Jailbreak_Tweaks",
+      "title": "iOS 越狱插件更新信息",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "iOS 越狱插件更新与发布信息频道 越狱交流群 @iOS_Jailbreaking 插件搜索机器人 @iOSJailbreakBot (支持内联搜索插件) 如果有没收录到的源，请到"
+    },
+    {
       "username": "karim_iskakov",
       "title": "Karim Iskakov - канал",
       "category": "software",
@@ -1588,6 +2308,33 @@
       "description": "Обо мне: karfly.github.io – @karfly"
     },
     {
+      "username": "Libreware",
+      "title": "Libreware",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Libreware Software Library 📡 t.me/Libreware ★ Send us your suggestions and menaces here: h"
+    },
+    {
+      "username": "macaodaily",
+      "title": "澳門日報-重要資訊頻道",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "《澳門日報》官方Telegram頻道 更多即時新聞，請下載澳門日報應用程式！ 立即下載>> https://bit.ly/2ZcTetq 即時關注埋澳門日報其他平台，掌握更多資訊！"
+    },
+    {
+      "username": "materialyouapps",
+      "title": "🎨 Material You Apps",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "✅ Updates regarding new app additions and other relevant modifications will be posted in t"
+    },
+    {
       "username": "MemesTelegram",
       "title": "Telegram Memes",
       "category": "software",
@@ -1595,6 +2342,33 @@
       "is_adult": false,
       "tier": 2,
       "description": "Your favorite app’s favorite memes"
+    },
+    {
+      "username": "namida_official",
+      "title": "Namida",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Namida is a Beautiful and Feature-rich Music Player, With Video and Youtube integration. P"
+    },
+    {
+      "username": "newsTelegram",
+      "title": "Telegram News",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "🗞 @geeksChannel 🔎 @stickersChannel 🤖 @botsChannel 🎮 @tlgramGames FUN 📺 @gifsChannel 😱 @vir"
+    },
+    {
+      "username": "nexttrace",
+      "title": "NextTrace 公告板",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "主页: https://www.nxtrace.org GitHub: https://nxtrace.github.io 机器人: @ntrace_bot 讨论区: https:"
     },
     {
       "username": "niagara_news",
@@ -1615,6 +2389,15 @@
       "description": "Python dev against Swift, Apple Reviews, Telegram bugs and App haters, trying to make it N"
     },
     {
+      "username": "Orzmini",
+      "title": "mini",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "讨论群组 https://t.me/Orz_mini 项目地址 https://github.com/Orz-3/mini mini计划-收录，整理，制作图标，调整为适合网络调试软"
+    },
+    {
       "username": "oschina001",
       "title": "开源中国",
       "category": "software",
@@ -1633,6 +2416,15 @@
       "description": "Обои для iPhone и Android. Космос, природа и минимализм для экрана блокировки. X: https://"
     },
     {
+      "username": "Pwrtelegram",
+      "title": "PWRTelegram API channel",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Official channel for the PWRTelegram bot API. Installation instructions: https://pwrtelegr"
+    },
+    {
       "username": "PythonHub",
       "title": "PythonHub",
       "category": "software",
@@ -1640,6 +2432,42 @@
       "is_adult": false,
       "tier": 2,
       "description": "Human-curated Python news, projects, articles & tools. https://pythonhub.dev/"
+    },
+    {
+      "username": "RabbitSpec",
+      "title": "深巷有喵的频道",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "GitHub: https://github.com/Rabbit-Spec 反馈与 Bug 提交请优先使用各仓库 Issues。"
+    },
+    {
+      "username": "RachelNotice",
+      "title": "Rachel 的消息发布站点",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "这个 Channel 用来更新 Rachel 的各种正式消息 Twitter / TG: @Rachel030219 欢脱 Organization with @YuutaW (出"
+    },
+    {
+      "username": "rebornix",
+      "title": "Better Naming",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "记录自己实践或者看到的有趣的知识，包括但不限于 - 编辑器开发 - JS/TS/Node/Electron - iOS 开发 - 自行车 - 播客 --- rebornix/甩甩鸟"
+    },
+    {
+      "username": "reusable",
+      "title": "Reusable",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "It's like your spam folder, but better. Est. 2023 ✉️ https://reusable.email Created by @hi"
     },
     {
       "username": "ReVanced_Extended",
@@ -1651,6 +2479,42 @@
       "description": "Discussion: @revanced_extended_chat Github release notifications: @revanced_extended_repo "
     },
     {
+      "username": "revanced_extended_repo",
+      "title": "ReVanced Extended Notification",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "ReVanced Extended Repo Update Notification Channel Used bot: @GitHubNotifyBot"
+    },
+    {
+      "username": "rkbdiemoji",
+      "title": "[DISCONTINUED] RKBDI emoji",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Latest source of emoji news and magisk modules. Click 3 dots to access group"
+    },
+    {
+      "username": "RSStT_Channel",
+      "title": "RSStT Bot Channel",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "RSS-to-Telegram-Bot, A Telegram RSS bot that cares about your reading experience. Bot: @RS"
+    },
+    {
+      "username": "S4Dynamics",
+      "title": "S4 Dynamics",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "S4 Dynamics | Building Telegram Ecosystems. Innovation | Design | Software | Coding | Scri"
+    },
+    {
       "username": "smartlauncher",
       "title": "Updates - Smart Launcher",
       "category": "software",
@@ -1658,6 +2522,33 @@
       "is_adult": false,
       "tier": 2,
       "description": "Instant access to the newest Smart Launcher APKs. Get updates as they happen."
+    },
+    {
+      "username": "smiilethemas",
+      "title": "𝐓𝐇𝐄𝐌𝐄𝐒 𝐓𝐄𝐋𝐄𝐆𝐑𝐀𝐌",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "• Temas Android: ✅ • Temas IPhone: ✅ • Temas Desktop: ✅ ° Peça seus Temas: @Ssufferwithme "
+    },
+    {
+      "username": "technews_tw",
+      "title": "TechNews 科技新報",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "這裡是科技新報官方 Telegram 頻道 👋 與你分享產業、科技、醫療、自然科學、尖端科技等等，全方位最齊全的科技產業新聞 想看更多新聞 可以透過以下方式追蹤我們 👇 ▸ Fac"
+    },
+    {
+      "username": "tgmonet",
+      "title": "Telegram Monet",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Telegram Monet Android 8+ Developers: @mi_g_alex @TIDI286 @dprosan Was developer: @the8055"
     },
     {
       "username": "tgslots",
@@ -1669,6 +2560,15 @@
       "description": "This channel will automatically notify you if there are any available slots on TestFlight "
     },
     {
+      "username": "tingtalk_all",
+      "title": "叨庭涂说",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "说一些主频道 @tingtalk 之外的糊涂话，以及发布个人博客或电报频道的静默更新，可能会有点唠叨。 主理人：叨特庭 tingtalkme ☠️ 海贼王动漫 @tingtalk_"
+    },
+    {
       "username": "tizentubecobaltofficial",
       "title": "TizenTube Cobalt",
       "category": "software",
@@ -1676,6 +2576,60 @@
       "is_adult": false,
       "tier": 2,
       "description": "Announcement channel for TizenTube and TizenTube Cobalt. https://tizentube.app https://git"
+    },
+    {
+      "username": "tmioeTG",
+      "title": "报毒-APK-免杀-苹果签",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": ""
+    },
+    {
+      "username": "unigram",
+      "title": "Unigram News",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Unigram is a Telegram desktop app made for Windows. Join the conversation at @unigraminsid"
+    },
+    {
+      "username": "update4weekly",
+      "title": "Android Weekly Update ⚡️",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "一份 Android 行业动态分析专栏计划 / 周报。 个人 Channel。 📮 反馈邮箱：safari1@studiomockup.ink 🐦 Twitter: twitter"
+    },
+    {
+      "username": "uRouterInference",
+      "title": "uRouter.net - AI Credits up to 99.9% off.",
+      "category": "software",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Save up to 99.9% on 500+ AI Models. Text, Image, Video, Speech, Music, & more. Try now (fo"
+    },
+    {
+      "username": "useless_project_ideas",
+      "title": "程序员之家",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "关键词：程序员 coding programing 项目 project github 频道合集 @channel_push 消息搜索 @msg_index_bot"
+    },
+    {
+      "username": "virmach_sale",
+      "title": "⏰ 闪购提醒",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "VirMach 闪购监控+估价+语音播报+历史记录 https://virmach.app"
     },
     {
       "username": "wechat_updatelog",
@@ -1687,6 +2641,24 @@
       "description": "WeChat 非官方更新搬运工（仅供参考） 扩展内容/排版没有隔壁写的详细，还请见谅 本频道推送内容： WeChat Android: [Beta] | [Release] | ["
     },
     {
+      "username": "who_channel",
+      "title": "自留 channel",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Surge、Quan X 资源分享 https://github.com/blankmagic"
+    },
+    {
+      "username": "wikipedia_zh_patrol",
+      "title": "wikipedia-zh patrol",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "中文维基百科社群巡查频道 🌐 https://zh.wikipedia.org 推送中文维基百科最新页面、首页栏目供稿、官方推文。 🤖 @ZHWP_NewPages_bot , @"
+    },
+    {
       "username": "xgeekshare",
       "title": "极客分享 2.0",
       "category": "software",
@@ -1694,6 +2666,15 @@
       "is_adult": false,
       "tier": 2,
       "description": "极客分享 2.0 频道 专注分享 AI、开源项目、生产力工具等 ✅ 极客分享1.0： @geekshare 🌐 网站： https://geekshare.org/ 📁 极客分享1"
+    },
+    {
+      "username": "xuehuashe",
+      "title": "Leeco-雪花社 ❄️",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "让雪花多些吧~ 分享实用快捷指令、部分脚本"
     },
     {
       "username": "xvid4psp81",
@@ -1714,6 +2695,24 @@
       "description": "綜合3C科技、交通工具、APP 軟體應用、人文生活交互結合的科技應用新知網站。 歡迎大家來探索及體驗各種新科技生活與世界結合的美妙之處。"
     },
     {
+      "username": "yyets_subtitles",
+      "title": "人人影视字幕文件",
+      "category": "software",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "片源可在在 rarbg.to 搜索下载。推荐使用 qBittorrent作为下载工具。可在 GitHub 搜索 trackers 并添加到软件，可提高下载速度。 （频道不代表人人影"
+    },
+    {
+      "username": "EqualFacts",
+      "title": "Equal Facts",
+      "category": "games",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Welcome to the Equal Fact. This channel deals with tricks, facts of Mobile, Technology, A."
+    },
+    {
       "username": "gamer_tw_gnn",
       "title": "巴哈姆特GNN 🎮",
       "category": "games",
@@ -1732,6 +2731,24 @@
       "description": "第三方独立测评网站（ mrkevin.net ），给你提供专业详细的服务器测评报告，推送主机圈最新优惠信息，分享互联网有趣内容 频道投稿： @mr_kevinh 网站投稿： htt"
     },
     {
+      "username": "hostcab",
+      "title": "主机情报 | 优惠 | 补货 | 测评",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "推送主机/服务器优惠、测评和补货信息 投稿|闲聊|需求|建议： https://t.me/hostcab_lobby"
+    },
+    {
+      "username": "HostEvaluate",
+      "title": "Host Testing and evaluation",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "主机测评 投稿、意见、建议、商家合作: @pajiuk @paji_lives_matters hosteval.mntpaji.com 群组 https://t.me/+4d7j"
+    },
+    {
       "username": "HostlocPro",
       "title": "Hostloc 新帖图文推送",
       "category": "games",
@@ -1741,6 +2758,15 @@
       "description": "本频道基本功能：爬取国内外有名的主机论坛Hostloc新帖，为订阅者提供一手图文资讯！ Hostloc: https://www.hostloc.com 侵删，联系 @CodyD"
     },
     {
+      "username": "kankanjianjie",
+      "title": "什么都可能发的年更频道",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "什么都可能发 但是是年更 业务包括但不限于:火星消息、小说、音乐、游戏、日常、漂亮的图片、沙雕的图片、杂谈、破解软件…… 业务不包括:人肉……等。我不能查支付宝，别问了！ 友情链接"
+    },
+    {
       "username": "NSW2U",
       "title": "Nsw2u (unofficial)",
       "category": "games",
@@ -1748,6 +2774,24 @@
       "is_adult": false,
       "tier": 2,
       "description": ""
+    },
+    {
+      "username": "o1xinsight",
+      "title": "o1xhack ☁️ 远上天台",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "https://app.o1xhack.com 群组 @o1xtech or @o1xshare 个人频道 🚫 前亚麻 SDE 观点仅代表个人 置顶： https://t.me/o"
+    },
+    {
+      "username": "serveruniverse",
+      "title": "机界",
+      "category": "games",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "主机世界，收集你需要知道的一切信息 群组： @serveruniverse_group 机器人： @server_universe_bot"
     },
     {
       "username": "TGGameku",
@@ -1777,6 +2821,15 @@
       "lang": "zh"
     },
     {
+      "username": "KindleBookDeals",
+      "title": "Kindle 特价书",
+      "category": "books",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Kindle 特价书推送 Channel。正在不断完善中。目前会自动发布当日的特价书，偶尔会有人工推荐其他特价图书。 后续计划：支持每周、每两周、每月的特价书。"
+    },
+    {
       "username": "LN_Index",
       "title": "Light Novel Index",
       "category": "books",
@@ -1784,6 +2837,24 @@
       "is_adult": false,
       "tier": 2,
       "description": "Index for @LightNovelArchives"
+    },
+    {
+      "username": "manga_es",
+      "title": "Comunidad Manga ES",
+      "category": "books",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Comunidad Manga ES ⚠️ Encuentranos siempre en UniversoAnime.com / UniversoManga.com 😊"
+    },
+    {
+      "username": "MangaWorldITA",
+      "title": "Manga",
+      "category": "books",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": ""
     },
     {
       "username": "mathongoJEE2024",
@@ -1795,6 +2866,15 @@
       "description": "For JEE 2024 Aspirants Download Yearlong PCM Planar PDFs: https://bit.ly/m/mathongo"
     },
     {
+      "username": "Motamayezon7",
+      "title": "متميزون للكتب النصية (٢)",
+      "category": "books",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "قناة تهتم بنشر الكتب بالصيغ النصية (epub-azw3-kfx). نقدم خدمة حصرية للإنسان الكفيف، “مشروع"
+    },
+    {
       "username": "natgeomedia",
       "title": "國家地理雜誌 中文版",
       "category": "books",
@@ -1804,6 +2884,24 @@
       "description": "Hi 探險家，和國家地理一起探索世界吧！ 國家地理雜誌官網 https://bit.ly/2Usj7oJ Facebook https://www.facebook.com/nat"
     },
     {
+      "username": "offgriddownload",
+      "title": "Offgrid Download",
+      "category": "books",
+      "lang": "en",
+      "is_adult": false,
+      "tier": 2,
+      "description": "PDFs delivered weekly on topics ranging from Offgrid Living, Homesteading, Hunting, Preppi"
+    },
+    {
+      "username": "pdf_001",
+      "title": "PDF资料",
+      "category": "books",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "读秀/超星/全国图书馆咨询联盟/百度文库 全网资料咨询、搜索 现可提供2019年1月前，中国大陆出版图书的扫描PDF电子书。 http://www.ucdrs.superlib.n"
+    },
+    {
       "username": "spiritualbooks",
       "title": "Meditation|Spiritual Books",
       "category": "books",
@@ -1811,6 +2909,33 @@
       "is_adult": false,
       "tier": 2,
       "description": "Craving deeper meaning in your daily life? Unlock the wisdom of the ages with exclusive sp"
+    },
+    {
+      "username": "awesomeDIYgod",
+      "title": "一起偷偷观察 DIYgod",
+      "category": "audio",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "频道由 RSSHub 强力驱动，频道目录： 🐦 #DIYgod的Twitter更新 📝 #DIYgod的博客更新 🎶 #DIYgod喜欢的网易云音乐 📺 #DIYgod的豆瓣动态 "
+    },
+    {
+      "username": "listentotheworld",
+      "title": "骚音世界",
+      "category": "audio",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "來自「」的即時通訊，傳遞音樂、音響和其他任何相關或不相關的事。 The yada yada."
+    },
+    {
+      "username": "paulsnote",
+      "title": "音乐小本本",
+      "category": "audio",
+      "lang": "zh",
+      "is_adult": false,
+      "tier": 2,
+      "description": "Paul's music notebook Topics: Classical Music ∣ Musicology ∣ Theory ∣ Personal Taste ∣ Ran"
     },
     {
       "username": "Aliyun_4K_Movies",
@@ -2027,6 +3152,24 @@
       "tier": 1,
       "description": "The Best Free JAV Online, Free Download and Watching AV Photo Shots. Latest and hotte",
       "lang": "en"
+    },
+    {
+      "username": "kuqun",
+      "title": "酷群搜索 - 官方频道 @kuqun_bot",
+      "category": "adult",
+      "lang": "zh",
+      "is_adult": true,
+      "tier": 1,
+      "description": "发现有趣的人、有用的资源和有价值的观点。 酷群-导航搜索 @kuqun_bot 登對-成人社交 @dengdui_bot"
+    },
+    {
+      "username": "lsjss4",
+      "title": "老司机破解软件资源",
+      "category": "adult",
+      "lang": "zh",
+      "is_adult": true,
+      "tier": 1,
+      "description": ""
     },
     {
       "username": "manhwa18",

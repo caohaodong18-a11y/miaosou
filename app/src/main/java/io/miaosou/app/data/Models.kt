@@ -8,10 +8,42 @@ const val DEFAULT_SUBSCRIPTION_URL =
 
 @Serializable
 enum class SearchMode(val apiValue: String, val label: String) {
-    PAN("pan", "网盘资源"),
-    POSTS("posts", "TG 纯帖"),
-    DISCOVER("discover", "全网发现"),
+    TELEGRAM("telegram", "Telegram"),
+    TORRENTS("torrents", "全网种子/开放站"),
 }
+
+@Serializable
+enum class SearchCategory(val apiValue: String, val label: String, val isAdultOnly: Boolean = false) {
+    ALL("all", "全部"),
+    SOFTWARE("software", "软件·APK"),
+    GAMES("games", "游戏"),
+    VIDEO("video", "视频·动漫"),
+    BOOKS("books", "电子书·漫"),
+    AUDIO("audio", "音频·无损"),
+    ADULT_ANIME("adult_anime", "里番·3D", true),
+    ADULT_GAMES("adult_games", "黄油·Gal", true),
+    ADULT_MANGA("adult_manga", "同人·漫画", true),
+    ADULT_JAV("adult_jav", "JAV·FC2", true),
+    ADULT_COSPLAY("adult_cosplay", "Cosplay·写真", true),
+}
+
+@Serializable
+data class RpcPushPayload(
+    @SerialName("client_type") val clientType: String = "aria2",
+    val endpoint: String = "",
+    val secret: String = "",
+    val username: String = "",
+    val password: String = "",
+    val url: String = "",
+    val title: String = "",
+)
+
+@Serializable
+data class RpcPushResponse(
+    val status: String = "",
+    val message: String = "",
+    val error: String = "",
+)
 
 @Serializable
 enum class SortOrder(val apiValue: String, val label: String) {
@@ -153,8 +185,10 @@ data class FoldedCard(
     @SerialName("is_adult") val isAdult: Boolean = false,
     @SerialName("primary_channel") val primaryChannel: String = "",
     @SerialName("source_site") val sourceSite: String = "",
+    val category: String = "",
     val size: String = "",
     val seeders: Int = 0,
+    val badges: List<String> = emptyList(),
     val channels: List<String> = emptyList(),
     val sources: List<String> = emptyList(),
     @SerialName("source_count") val sourceCount: Int = 1,
@@ -180,6 +214,7 @@ data class BookmarkItem(
 data class StreamRequestPayload(
     val kw: String,
     val mode: String,
+    val category: String = "all",
     @SerialName("adult_mode") val adultMode: String,
     val page: Int = 1,
     val cursors: Map<String, String> = emptyMap(),
@@ -234,7 +269,7 @@ data class RuntimeConfigPayload(
 
 @Serializable
 data class MiaoSouState(
-    val schemaVersion: Int = 4,
+    val schemaVersion: Int = 5,
     val themeMode: ThemeMode = ThemeMode.AUTO,
     val accentPreset: AccentPalettePreset = AccentPalettePreset.ZINE_ACID,
     val useRemoteBackend: Boolean = false,
@@ -244,6 +279,12 @@ data class MiaoSouState(
     val subscriptionUrl: String = DEFAULT_SUBSCRIPTION_URL,
     val strictMatch: Boolean = true,
     val pluginsEnabled: Boolean = true,
+    val blurAdultImages: Boolean = true,
+    val rpcClientType: String = "aria2",
+    val rpcEndpoint: String = "",
+    val rpcSecret: String = "",
+    val rpcUsername: String = "",
+    val rpcPassword: String = "",
     val searchLanguages: List<String> = emptyList(), // e.g. ["en", "ja", "ru"]
     val translateResults: Boolean = true,
     val translatorMode: TranslatorMode = TranslatorMode.AUTO,
